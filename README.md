@@ -133,7 +133,7 @@ sepeda-tracker/
 | Komponen | Keterangan |
 |---|---|
 | Mikrokontroler | Arduino Uno / Nano (ATmega328P, 2 KB SRAM, 32 KB Flash) |
-| Modul GPS | u-blox NEO-6M / NEO-7M (UART 9600 bps, NMEA 0183) |
+| Modul GPS | u-blox  NEO-7M (UART 9600 bps, NMEA 0183) |
 | Indikator Warning | LED kuning pada pin `PIN_WARNING` (lihat `config.h`) |
 | Indikator Emergency | LED merah / buzzer pada pin `PIN_EMERGENCY` (lihat `config.h`) |
 | Catu Daya & Logging | Power bank (operasi mandiri) atau koneksi USB ke laptop (perekaman log CSV) |
