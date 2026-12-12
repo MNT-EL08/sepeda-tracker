@@ -3,7 +3,7 @@
 Tugas Besar **EL2008 Pemecahan Masalah dengan Pemrograman**
 Institut Teknologi Bandung
 
-Prototipe tracker berbasis **Arduino + modul GPS** untuk memantau sepeda kampus agar tetap berada di dalam Kampus Ganesha. Jika sepeda terkonfirmasi keluar dari batas kampus (geofence poligonal), sistem memberikan warning dan memicu subsistem emergency. Data dari tracker disimpan dan divisualisasikan oleh program komputer.
+Prototipe tracker berbasis **Arduino + modul GPS** untuk memantau pergerakan sepeda kampus secara *real-time* (1 Hz) agar tetap berada di dalam kawasan Kampus Ganesha. Jika sepeda terkonfirmasi keluar dari batas kampus (*geofence* poligonal), sistem mengaktifkan indikator *warning* dan memicu subsistem *emergency*, serta mencatat seluruh telemetri ke log CSV untuk dianalisis dan divisualisasikan pada program komputer.
 
 ---
 
@@ -28,26 +28,27 @@ Prototipe tracker berbasis **Arduino + modul GPS** untuk memantau sepeda kampus 
 
 ## Fitur
 
-- Membaca dan memvalidasi data GPS (NMEA) secara kontinu, termasuk data rusak dan kondisi *no-fix*.
-- Memfilter derau dan menolak lompatan posisi yang tidak wajar.
-- Geofence poligonal Kampus Ganesha yang dapat dikonfigurasi.
-- Notifikasi (warning) dan trigger emergency saat sepeda terkonfirmasi di luar kampus.
-- Penyimpanan data: waktu, koordinat mentah dan terfilter, status fix, status geofence, warning, dan trigger emergency.
-- Penanganan keterbatasan memori dan input tidak lengkap tanpa mengganggu kinerja sistem.
-- Program komputer (C) untuk membaca log, menghitung statistik, dan membuat plot spasial.
+- Membaca dan memvalidasi kalimat GPS NMEA (`$GPGGA` & `$GPRMC`) secara kontinu, termasuk toleransi terhadap data rusak dan kondisi *no-fix*.
+- Memfilter derau sinyal GPS dan menolak lompatan posisi (*outlier gating*) berbasis batas kecepatan sepeda kampus.
+- *Geofence* poligonal Kampus Ganesha yang dapat dikonfigurasi dengan konfirmasi keluar beruntun (*hysteresis*) untuk menekan *false alarm*.
+- Pemicuan sinyal *warning* saat mendekati/baru keluar batas dan eskalasi *emergency* setelah melewati durasi konfirmasi.
+- Pencatatan log CSV terstruktur (waktu, koordinat mentah & terfilter, status *fix*, jumlah satelit, HDOP, jarak ke tepi poligon, status *state machine*, *warning*, dan *emergency*).
+- Pemantauan sisa SRAM mikrokontroler secara *runtime* (`#MEM_INIT`, `#MEM_MIN`, `#LOW_RAM`) tanpa alokasi memori dinamis.
+- Portabilitas penuh antara mikrokontroler dan komputer melalui *Hardware Abstraction Layer* (`hal.h`) untuk simulasi *end-to-end* di PC.
+- Program analisis berbasis C (`analyze_log`) untuk menghitung metrik sebaran CEP50/CEP95, distribusi status, dan mengekspor plot spasial `.svg` mandiri (serta opsi skrip `gnuplot` dan *replay* interaktif `tools/dashboard.html`).
 
 ---
 
 ## Anggota Tim & Pembagian Tugas
 
-> Isi nama dan NIM sesuai kelompok.
+> Isi nama dan NIM sesuai anggota kelompok.
 
 | Anggota | NIM | Subsistem | Modul utama |
 |---|---|---|---|
 | A: _(nama)_ | _(NIM)_ | Akuisisi & validasi GPS | `gps_uart`, `nmea_parser`, `gps_validate` |
 | B: _(nama)_ | _(NIM)_ | Filter & penolakan lompatan | `filter`, `outlier_gate`, `geo_math` |
-| C: _(nama)_ | _(NIM)_ | Geofence, alert & emergency | `geofence`, `alert`, `emergency_if` |
-| D: _(nama)_ | _(NIM)_ | Logging, protokol & program PC | `logger`, `protocol`, `memory_monitor`, `main_tracker`, `pc/*` |
+| C: _(nama)_ | _(NIM)_ | Geofence, alert & emergency | `geofence`, `geo_polygon_data`, `alert`, `emergency_if` |
+| D: _(nama)_ | _(NIM)_ | Logging, protokol, HAL & program PC | `logger`, `protocol`, `memory_monitor`, `main_tracker`, `hal_arduino`, `pc/*` |
 
 Rincian bukti kontribusi ada di [`CONTRIBUTIONS.md`](CONTRIBUTIONS.md).
 
@@ -55,7 +56,7 @@ Rincian bukti kontribusi ada di [`CONTRIBUTIONS.md`](CONTRIBUTIONS.md).
 
 ## Arsitektur Sistem
 
-```
+```text
 [Modul GPS] --UART NMEA--> [Akuisisi & Validasi]
                                    |  GpsFix
                                    v
@@ -66,57 +67,63 @@ Rincian bukti kontribusi ada di [`CONTRIBUTIONS.md`](CONTRIBUTIONS.md).
                                    |  GeoResult
                                    v
                           [Logging & Protokol Serial]
-                                   |  CSV
+                                   |  CSV (via hal_log_write)
                                    v
-                          [Program PC: statistik & plot spasial]
+               [Program PC: sim_tracker & analyze_log (SVG / Statistik)]
 ```
 
-Siklus berjalan pada **1 Hz**: baca → validasi → filter → geofence → alert → log.
+- **Siklus Eksekusi 1 Hz:** Setiap `1000 ms`, `tracker_step()` menjalankan urutan: baca UART → validasi NMEA → *outlier gating* & filter → evaluasi *geofence* & *state machine* → kontrol pin `WARNING`/`EMERGENCY` → tulis baris log CSV.
+- **Portabilitas HAL (`hal.h`):** Seluruh modul inti C pada `Arduino/Tracker/src/` tidak memanggil API Arduino secara langsung, melainkan melalui antarmuka `hal.h` yang diimplementasikan oleh `hal_arduino.cpp` (untuk perangkat keras) dan `pc/hal_pc.c` (untuk simulator `sim_tracker` di PC).
 
-Diagram lengkap (flowchart dan DFD) ada di folder [`docs/`](docs/).
+Diagram lengkap (*flowchart* dan DFD) ada di folder [`docs/`](docs/).
 
 ---
 
 ## Struktur Repositori
 
-```
+```text
 sepeda-tracker/
 ├── README.md
 ├── CONTRIBUTIONS.md
 ├── .gitignore
-├── arduino/
-│   ├── tracker/
-│   │   └── tracker.ino          # wrapper saja: setup() & loop()
-│   ├── src/
-│   │   ├── common_types.h       # struct bersama
-│   │   ├── gps_uart.c/.h
-│   │   ├── nmea_parser.c/.h
-│   │   ├── gps_validate.c/.h
-│   │   ├── filter.c/.h
-│   │   ├── outlier_gate.c/.h
-│   │   ├── geo_math.c/.h
-│   │   ├── geofence.c/.h
-│   │   ├── geo_polygon_data.h   # titik polygon (PROGMEM)
-│   │   ├── alert.c/.h
-│   │   ├── emergency_if.c/.h
-│   │   ├── logger.c/.h
-│   │   ├── protocol.c/.h
-│   │   ├── memory_monitor.c/.h
-│   │   └── main_tracker.c/.h
-│   └── config/
-│       └── config.h             # semua parameter + justifikasi
+├── Arduino/
+│   └── Tracker/
+│       ├── Tracker.ino              # wrapper Arduino: setup() & loop()
+│       └── src/
+│           ├── common_types.h       # definisi struct & enum bersama
+│           ├── config.h             # parameter sistem & justifikasi teknis
+│           ├── hal.h                # kontrak Hardware Abstraction Layer
+│           ├── hal_arduino.cpp      # implementasi HAL untuk Arduino
+│           ├── main_tracker.c/.h    # orkestrator siklus 1 Hz (mode stub & integrasi)
+│           ├── logger.c/.h          # pemformatan & pengiriman baris log CSV
+│           ├── protocol.c/.h        # serialisasi & parser CSV toleran baris rusak
+│           ├── memory_monitor.c/.h  # pemantauan SRAM bebas & deteksi low-RAM
+│           ├── gps_uart.c/.h        # (Anggota A) pembacaan ring buffer UART GPS
+│           ├── nmea_parser.c/.h     # (Anggota A) parser kalimat $GPGGA & $GPRMC
+│           ├── gps_validate.c/.h    # (Anggota A) validasi fix, satelit, & HDOP
+│           ├── filter.c/.h          # (Anggota B) filter posisi fixed-point
+│           ├── outlier_gate.c/.h    # (Anggota B) penolakan lompatan kecepatan
+│           ├── geo_math.c/.h        # (Anggota B) kalkulasi jarak & bearing lokal
+│           ├── geofence.c/.h        # (Anggota C) uji titik dalam poligon
+│           ├── geo_polygon_data.h   # (Anggota C) titik batas Kampus Ganesha
+│           ├── alert.c/.h           # (Anggota C) state machine warning/emergency
+│           └── emergency_if.c/.h    # (Anggota C) antarmuka pin indikator emergency
 ├── pc/
-│   ├── log_reader.c
-│   ├── stats.c
-│   ├── plot_export.c
-│   ├── synth_gen.c
-│   └── Makefile
+│   ├── Makefile                     # otomasi build synth_gen, sim_tracker, analyze_log
+│   ├── synth_gen.c                  # generator skenario uji NMEA & CSV sintetis
+│   ├── hal_pc.c                     # implementasi HAL PC & runner sim_tracker
+│   ├── log_reader.c/.h              # pembaca CSV toleran baris rusak & parser #MEM
+│   ├── stats.c/.h                   # kalkulasi CEP50, CEP95, std dev, & latensi
+│   ├── plot_export.c/.h             # generator plot spasial SVG mandiri & gnuplot
+│   └── analyze_log.c                # program CLI gabungan (reader + stats + plot)
+├── tools/
+│   └── dashboard.html               # viewer & replay interaktif offline di browser
 ├── data/
-│   ├── input/                   # NMEA rekaman & data sintetis
-│   ├── output/                  # log CSV hasil
-│   └── polygon/                 # titik batas kampus
-├── tests/                       # skenario & skrip uji
-└── docs/                        # laporan, flowchart, DFD
+│   ├── input/                       # rekaman NMEA & data uji sintetis (.nmea)
+│   ├── output/                      # hasil log CSV & grafik spasial (.csv, .svg)
+│   └── polygon/                     # koordinat batas Kampus Ganesha
+├── tests/                           # skenario & dokumentasi hasil pengujian
+└── docs/                            # laporan akhir, flowchart, DFD, & slide
 ```
 
 ---
@@ -125,170 +132,181 @@ sepeda-tracker/
 
 | Komponen | Keterangan |
 |---|---|
-| Arduino | _(tulis tipe, mis. Uno / Nano)_ |
-| Modul GPS | _(tulis tipe, mis. NEO-6M)_ |
-| Indikator emergency | LED / buzzer pada pin _(isi)_ |
-| Penyimpanan (opsional) | Modul SD card _(jika dipakai)_ |
+| Mikrokontroler | Arduino Uno / Nano (ATmega328P, 2 KB SRAM, 32 KB Flash) |
+| Modul GPS | u-blox NEO-6M / NEO-7M (UART 9600 bps, NMEA 0183) |
+| Indikator Warning | LED kuning pada pin `PIN_WARNING` (lihat `config.h`) |
+| Indikator Emergency | LED merah / buzzer pada pin `PIN_EMERGENCY` (lihat `config.h`) |
+| Catu Daya & Logging | Power bank (operasi mandiri) atau koneksi USB ke laptop (perekaman log CSV) |
 
-### Wiring dasar
+### Wiring Dasar
 
 | Modul GPS | Arduino |
 |---|---|
-| VCC | 5V / 3.3V _(sesuai modul)_ |
+| VCC | 5V / 3.3V _(sesuai spesifikasi modul)_ |
 | GND | GND |
-| TX | Pin RX _(isi)_ |
-| RX | Pin TX _(isi)_ |
+| TX | Pin RX (`GPS_RX_PIN` pada `config.h`) |
+| RX | Pin TX (`GPS_TX_PIN` pada `config.h`) |
 
-> Sesuaikan nomor pin dengan `arduino/config/config.h`.
+> Seluruh definisi pin dan baud rate mengacu pada `Arduino/Tracker/src/config.h`.
 
 ---
 
 ## Cara Build & Upload (Arduino)
 
-1. Install [Arduino IDE](https://www.arduino.cc/en/software).
-2. Clone repo:
+1. Pasang [Arduino IDE](https://www.arduino.cc/en/software).
+2. Clone repositori:
    ```bash
-   git clone https://github.com/MNT-EL08/sepeda-tracker.git
+   git clone [https://github.com/MNT-EL08/sepeda-tracker.git](https://github.com/MNT-EL08/sepeda-tracker.git)
    ```
-3. Buka `arduino/tracker/tracker.ino` di Arduino IDE.
-4. Pilih board dan port: **Tools → Board** dan **Tools → Port**.
-5. Pastikan file di `arduino/src/` dan `arduino/config/` terbaca oleh sketch (lihat catatan di bawah).
-6. Klik **Upload**.
-7. Buka **Serial Monitor** dengan baud rate sesuai `config.h` untuk melihat keluaran.
-
-> **Catatan:** Arduino IDE hanya mengompilasi file `.c`/`.h` yang berada di folder sketch atau di dalam subfolder `src/` milik sketch. Jika file tidak terbaca, salin atau pindahkan folder `src/` dan `config/` ke dalam `arduino/tracker/`, lalu sesuaikan path `#include`.
+3. Buka file **`Arduino/Tracker/Tracker.ino`** di Arduino IDE. Seluruh file `.c`, `.h`, dan `.cpp` sudah tersimpan di dalam subfolder `src/` milik sketch sehingga otomatis ikut dikompilasi oleh Arduino IDE.
+4. Untuk mengganti antara mode *stub* (uji kerangka) dan integrasi modul penuh A–C, atur makro di `Arduino/Tracker/src/main_tracker.h`:
+   ```c
+   #define TRACKER_USE_REAL_MODULES 1  /* 0 = mode stub, 1 = modul A, B, C aktif */
+   ```
+5. Pilih board dan port melalui **Tools → Board** dan **Tools → Port**, lalu klik **Upload**.
+6. Buka **Serial Monitor** dengan baud rate **`115200`** (`PC_BAUD` di `config.h`) untuk memantau keluaran log CSV dan diagnostik memori.
 
 ---
 
 ## Cara Build & Jalankan (Program PC)
 
-Kebutuhan: compiler C (`gcc`) dan `make`. Untuk plot: [gnuplot](http://www.gnuplot.info/).
+Kebutuhan: compiler C (`gcc`) dan `make` (atau `mingw32-make` di Windows). Visualisasi grafik utama langsung menghasilkan file `.svg` yang dapat dibuka di browser tanpa perlu memasang `gnuplot`.
+
+### 1. Kompilasi Program PC
 
 ```bash
 cd pc
-make
+make            # gunakan 'mingw32-make' jika memakai MinGW di Windows
 ```
 
-Contoh penggunaan _(sesuaikan dengan implementasi)_:
+Perintah di atas menghasilkan tiga program executable: `synth_gen`, `sim_tracker`, dan `analyze_log`.
+
+### 2. Alur Simulasi & Analisis End-to-End
 
 ```bash
-# 1. Buat data sintetis
-./synth_gen --scenario jump --out ../data/input/jump.nmea
+# 1. Bangkitkan data uji NMEA sintetis (stationary, cross, jump, nofix, corrupt)
+./synth_gen --scenario cross --format nmea --samples 60 --out ../data/input/cross.nmea
 
-# 2. Baca log dan hitung statistik
-./log_reader ../data/output/run1.csv
+# 2. Jalankan simulasi tracker 1 Hz di PC (NMEA -> CSV) dan pantau perubahan pin
+./sim_tracker --in ../data/input/cross.nmea --out ../data/output/sim_cross.csv --pin-log
 
-# 3. Ekspor data plot spasial, lalu gambar dengan gnuplot
-./plot_export ../data/output/run1.csv ../data/output/run1_plot.dat
-gnuplot -e "plot '../data/output/run1_plot.dat' using 1:2 with lines"
+# 3. Analisis log CSV (CEP50/CEP95, distribusi state) dan ekspor plot spasial SVG
+./analyze_log --in ../data/output/sim_cross.csv --svg ../data/output/plot_cross.svg
 ```
+
+Opsi tambahan pada `analyze_log`:
+- `--poly <polygon.csv>` : memuat koordinat poligon batas kampus dari file eksternal (default menggunakan poligon referensi sekitar Kampus Ganesha).
+- `--gp <output.gp>` : mengekspor berkas `.dat` dan skrip `.gp` apabila ingin merender grafik menggunakan `gnuplot`.
+- **Viewer Interaktif Offline:** Buka `tools/dashboard.html` di browser dan muat file `.csv` hasil simulasi/lapangan untuk memutar animasi lintasan dan perubahan status secara interaktif.
 
 ---
 
 ## Format Data Log
 
-File CSV, satu baris per sampel:
+Setiap baris data CSV merepresentasikan satu epoch (1 Hz) yang diformat oleh `protocol.c` dan dikirim oleh `logger.c`:
 
-| Kolom | Isi |
-|---|---|
-| `waktu` | Waktu sampel (UTC) |
-| `lat_raw`, `lon_raw` | Koordinat mentah |
-| `lat_filt`, `lon_filt` | Koordinat terfilter |
-| `fix` | Status fix (0 = no fix, 1 = GPS, 2 = DGPS) |
-| `geofence` | 1 = di dalam, 0 = di luar |
-| `warning` | 1 jika warning aktif |
-| `emergency` | 1 jika emergency terpicu |
+| Kolom | Tipe | Keterangan |
+|---|---|---|
+| `t_sec` | `uint32` | Waktu relatif sejak sistem menyala (detik) |
+| `lat_raw_e6`, `lon_raw_e6` | `int32` | Koordinat mentah GPS dalam mikro-derajat ($10^{-6}$ derajat $\approx 0{,}11\text{ m}$) |
+| `lat_filt_e6`, `lon_filt_e6` | `int32` | Koordinat setelah *outlier gating* dan *filtering* (mikro-derajat) |
+| `fix` | `uint8` | Kualitas *fix* GPS (`0` = no fix, `1` = GPS SPS, `2` = DGPS) |
+| `sats` | `uint8` | Jumlah satelit yang digunakan |
+| `hdop_x10` | `uint16` | Nilai HDOP dikali 10 (misal `12` berarti HDOP `1,2`) |
+| `dist_edge_m` | `int16` | Jarak bertanda ke tepi poligon dalam meter (`+` di dalam, `-` di luar) |
+| `state` | `uint8` | Status *state machine* (`0`=INIT, `1`=NO_FIX, `2`=INSIDE, `3`=NEAR_BOUNDARY, `4`=OUTSIDE_PENDING, `5`=OUTSIDE_CONFIRMED) |
+| `warning` | `uint8` | Status peringatan (`1` jika aktif, `0` jika tidak) |
+| `emergency` | `uint8` | Status darurat (`1` jika terpicu, `0` jika tidak) |
 
-Contoh header:
+Contoh keluaran log (termasuk baris komentar diagnostik `#` dari `memory_monitor.c`):
 
+```csv
+#MEM_INIT,1420
+t_sec,lat_raw_e6,lon_raw_e6,lat_filt_e6,lon_filt_e6,fix,sats,hdop_x10,dist_edge_m,state,warning,emergency
+1,-6891500,107610700,-6891500,107610700,1,8,11,55,2,0,0
+2,-6891532,107610701,-6891522,107610701,1,8,11,52,2,0,0
+#MEM_MIN,1396
 ```
-waktu,lat_raw,lon_raw,lat_filt,lon_filt,fix,geofence,warning,emergency
-```
-
-> Koordinat disimpan sebagai bilangan bulat dalam **mikro-derajat** (1e-6 derajat ≈ 0,11 m) untuk presisi dan hemat memori. Sesuaikan jika format akhir berbeda.
 
 ---
 
 ## Konfigurasi
 
-Semua parameter berada di `arduino/config/config.h`, masing-masing dengan komentar justifikasi.
+Seluruh parameter sistem tersimpan terpusat di `Arduino/Tracker/src/config.h` beserta komentar justifikasinya:
 
-| Parameter | Nilai awal | Keterangan |
+| Parameter | Nilai Awal | Keterangan |
 |---|---|---|
-| Baud rate GPS | 9600 | Default modul GPS umum |
-| Update rate | 1 Hz | Cukup untuk jalan kaki/sepeda |
-| Satelit minimum | ≥ 4 | Syarat solusi posisi yang layak |
-| HDOP maksimum | ≤ 5,0 | Di atas ini error posisi terlalu besar |
-| Batas kecepatan gating | ~10 m/s | Di atas kecepatan wajar sepeda kampus |
-| EMA α | 0,3 | Kompromi derau vs lag |
-| Konfirmasi di luar (N) | 5 sampel | Menekan false warning |
-| Timeout no-fix | 10 s | Batas sebelum status NO_FIX |
+| `GPS_BAUD` | `9600` | Baud rate standar modul GPS NEO-6M |
+| `PC_BAUD` | `115200` | Baud rate komunikasi log CSV ke PC |
+| `GPS_UPDATE_HZ` | `1` | Frekuensi pemrosesan utama (1 siklus/detik) |
+| `MIN_SATS` | `4` | Jumlah satelit minimal untuk posisi 3D yang valid |
+| `MAX_HDOP_X10` | `50` | Batas maksimum HDOP (`5,0`) sebelum sampel ditolak |
+| `MAX_SPEED_CMS` | `1000` | Batas kecepatan wajar sepeda kampus (`10,0 m/s` atau `36 km/jam`) |
+| `EMA_ALPHA_NUM / DEN` | `3 / 10` | Koefisien *Exponential Moving Average* ($\alpha = 0{,}3$) |
+| `NEAR_BOUNDARY_M` | `15` | Jarak ambang zona mendekati batas poligon (`15 m`) |
+| `N_OUTSIDE_CONFIRM` | `5` | Jumlah sampel beruntun di luar batas sebelum konfirmasi |
+| `EMERGENCY_DELAY_S` | `10` | Jeda waktu peringatan sebelum eskalasi ke status *emergency* |
+| `NO_FIX_TIMEOUT_S` | `10` | Batas waktu kehilangan sinyal sebelum masuk status `TS_NO_FIX` |
 
-> Nilai di atas adalah nilai awal dan diperbarui setelah pengujian. Justifikasi final ada di laporan.
+### Mengubah Poligon Geofence
 
-### Mengubah polygon geofence
-
-Edit titik batas di `arduino/src/geo_polygon_data.h` (urutan titik berurutan mengelilingi kampus, format mikro-derajat). Referensi titik ada di `data/polygon/`.
+Titik sudut batas Kampus Ganesha didefinisikan secara berurutan (keliling poligon) dalam satuan mikro-derajat pada `Arduino/Tracker/src/geo_polygon_data.h` (dan salinan CSV di `data/polygon/` untuk pemetaan di PC).
 
 ---
 
 ## Pengujian
 
-| No | Pengujian | Tujuan |
-|---|---|---|
-| 1 | Uji stasioner | Bandingkan sebaran data mentah vs terfilter |
-| 2 | Uji dekat batas & melintasi batas | Ukur false warning dan keterlambatan deteksi |
-| 3 | Uji data rusak, lompatan, hilang fix | Memastikan sistem tetap stabil (data rekaman/sintetis) |
-| 4 | Evaluasi memori & visualisasi | Pemakaian SRAM/flash, ketepatan status, plot spasial |
-
-Data uji ada di `data/` dan skenario di `tests/`. Pengujian lapangan dilakukan dengan aman: tracker dibawa berjalan kaki atau dengan sepeda pribadi.
+| No | Skenario Pengujian | File Data Uji | Tujuan Evaluasi |
+|---|---|---|---|
+| 1 | Uji stasioner | `data/input/stationary.nmea` | Membandingkan CEP50, CEP95, dan standar deviasi posisi mentah vs terfilter |
+| 2 | Uji dekat & melintasi batas | `data/input/cross.nmea` | Mengukur *false warning*, konfirmasi keluar poligon, dan latensi *emergency* |
+| 3 | Uji lompatan & hilang sinyal | `data/input/jump.nmea`, `nofix.nmea` | Memverifikasi penolakan *outlier* kecepatan dan transisi status `TS_NO_FIX` |
+| 4 | Uji data rusak & integritas log | `data/input/corrupt.nmea` | Memastikan parser NMEA dan `log_reader` tidak *crash* saat menerima baris terpotong/rusak |
+| 5 | Evaluasi memori & visualisasi | `data/output/*.csv`, `*.svg` | Memantau penggunaan Flash/SRAM mikrokontroler serta akurasi plot lintasan spasial |
 
 ---
 
 ## Aturan Kode
 
-- Logika inti ditulis dalam **bahasa C**, modular dalam beberapa file `.c` dan `.h`.
-- File `.ino` hanya sebagai **wrapper**.
-- **Semua fungsi bertipe `void`**. Hasil dikembalikan lewat pointer ke struct, contoh:
-  ```c
-  void filter_update(FilterState *st, const GpsFix *in, FilteredPos *out);
-  ```
-- Tidak memakai `malloc` dan `String` di sisi Arduino (hemat RAM, hindari fragmentasi).
-- Setiap nilai variabel, algoritma, dan batasan harus memiliki **justifikasi** (komentar di `config.h` dan di laporan).
+- Logika inti ditulis dalam **bahasa C** standar (`C99`), terstruktur secara modular dalam pasangan file `.c` dan `.h`.
+- File `Tracker.ino` hanya berfungsi sebagai *wrapper* tipis untuk memanggil `tracker_init()` dan `tracker_step()`.
+- **Seluruh fungsi bertipe `void`**; nilai keluaran dan status dikembalikan melalui parameter pointer.
+- Dilarang menggunakan `malloc`/`free`, objek `String`, maupun operasi `float` berat di sisi firmware Arduino untuk mencegah fragmentasi heap dan menghemat SRAM.
+- Setiap konstanta dan ambang batas pada `config.h` wajib disertai komentar justifikasi teknis.
 
 ---
 
 ## Alur Kerja Git
 
-1. Selalu `git pull` sebelum mulai bekerja.
-2. Kerja di branch masing-masing:
+1. Selalu jalankan `git pull origin main` sebelum memulai perubahan.
+2. Bekerja pada branch fitur masing-masing anggota:
    - `feat/A-parser`
    - `feat/B-filter`
    - `feat/C-geofence`
    - `feat/D-logger-pc`
-3. Commit atas **akun GitHub masing-masing**, dengan pesan yang jelas, contoh: `parser: tambah cek checksum XOR`.
-4. Gabungkan ke `main` lewat **Pull Request** yang direview minimal satu anggota lain.
-5. Jangan commit file hasil kompilasi (`.o`, `.elf`, `.exe`) dan file berukuran besar.
+3. Lakukan *commit* menggunakan akun GitHub masing-masing dengan pesan yang deskriptif.
+4. Gabungkan perubahan ke `main` melalui **Pull Request (PR)** yang telah di-*review* oleh minimal satu anggota tim lain.
+5. Pastikan file hasil kompilasi (`*.o`, `*.elf`, `*.exe`, `synth_gen`, `sim_tracker`, `analyze_log`) tercantum di `.gitignore` dan tidak ikut di-*commit*.
 
 ---
 
 ## Keterbatasan
 
-_(Diisi setelah pengujian. Contoh topik: akurasi GPS di dekat gedung, keterlambatan konfirmasi geofence, batas memori Arduino, ketergantungan pada fix satelit.)_
+_(Diisi setelah pengujian lapangan selesai. Contoh: penurunan akurasi sinyal GPS di sekitar gedung bertingkat/kanopi pohon lebat, keterlambatan deteksi keluar batas akibat jendela konfirmasi 5 sampel, serta perekaman log lapangan yang masih bergantung pada koneksi kabel Serial USB ke laptop.)_
 
 ---
 
 ## Tautan
 
-| Item | Tautan |
+| Item | Lokasi / Tautan |
 |---|---|
-| Laporan | `docs/` |
-| Slide presentasi | _(isi)_ |
-| Video presentasi (maks. 10 menit) | _(isi)_ |
+| Laporan Akhir | `docs/` |
+| Slide Presentasi | _(isi tautan)_ |
+| Video Demo (maks. 10 menit) | _(isi tautan)_ |
 
 ---
 
 ## Informasi Pengumpulan
 
-- Pengumpulan: Edunex, paling lambat **16 Desember 2026 pukul 23.59 WIB** (1 berkas ZIP per kelompok).
-- Presentasi individu: **17 Desember 2026**, 12.30-15.30 WIB.
+- **Pengumpulan Berkas:** Edunex, paling lambat **16 Desember 2026 pukul 23.59 WIB** (1 berkas ZIP per kelompok).
+- **Presentasi & Demo Individu:** **17 Desember 2026**, pukul 12.30–15.30 WIB.
