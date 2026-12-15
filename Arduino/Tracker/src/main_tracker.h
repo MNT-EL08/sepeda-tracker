@@ -13,6 +13,8 @@
 #include "config.h"
 #include "logger.h"
 #include "memory_monitor.h"
+#include "alert.h"
+#include "emergency_if.h"
 
 #ifdef __cplusplus
 extern "C" {
@@ -27,16 +29,18 @@ extern "C" {
 /* Seluruh state aplikasi dialokasikan secara statis agar pemakaian SRAM
  * terukur sejak waktu kompilasi. */
 typedef struct {
-    GpsFix       current_fix;
-    FilterState  filter_st;
-    FilteredPos  filtered_pos;
-    GeoState     geo_st;
-    GeoResult    geo_res;
-    LoggerState  logger_st;
-    MemStats     mem_st;
-    uint32_t     last_tick_ms;
-    uint32_t     epoch_count;
-    uint8_t      initialized;
+    GpsFix          current_fix;
+    FilterState     filter_st;
+    FilteredPos     filtered_pos;
+    GeoState        geo_st;
+    GeoResult       geo_res;
+    AlertState      alert_st;
+    EmergencyStatus em_st;
+    LoggerState     logger_st;
+    MemStats        mem_st;
+    uint32_t        last_tick_ms;
+    uint32_t        epoch_count;
+    uint8_t         initialized;
 } TrackerAppState;
 
 /* Inisialisasi HAL, logger, monitor memori, dan seluruh subsistem. */

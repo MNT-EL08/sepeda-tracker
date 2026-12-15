@@ -1,9 +1,20 @@
-CC      = gcc
-SRC_DIR = ../Arduino/Tracker/src
-CFLAGS  = -Wall -Wextra -std=c99 -O2 -I$(SRC_DIR)
-LDFLAGS = -lm
+CC           = gcc
+SRC_DIR      = ../Arduino/Tracker/src
+REAL_MODULES ?= 0
+CFLAGS       = -Wall -Wextra -std=c99 -O2 -I$(SRC_DIR) -DTRACKER_USE_REAL_MODULES=$(REAL_MODULES)
+LDFLAGS      = -lm
 
 SHARED_HDRS = $(SRC_DIR)/common_types.h $(SRC_DIR)/config.h $(SRC_DIR)/hal.h
+
+REAL_SRCS = $(SRC_DIR)/gps_uart.c \
+            $(SRC_DIR)/nmea_parser.c \
+            $(SRC_DIR)/gps_validate.c \
+            $(SRC_DIR)/filter.c \
+            $(SRC_DIR)/outlier_gate.c \
+            $(SRC_DIR)/geo_math.c \
+            $(SRC_DIR)/geofence.c \
+            $(SRC_DIR)/alert.c \
+            $(SRC_DIR)/emergency_if.c
 
 TARGETS = synth_gen sim_tracker analyze_log
 
@@ -14,23 +25,25 @@ all: $(TARGETS)
 synth_gen: synth_gen.c $(SHARED_HDRS)
 	$(CC) $(CFLAGS) synth_gen.c -o $@ $(LDFLAGS)
 
-sim_tracker: hal_pc.c \
-             $(SRC_DIR)/main_tracker.c \
-             $(SRC_DIR)/logger.c \
-             $(SRC_DIR)/protocol.c \
-             $(SRC_DIR)/memory_monitor.c \
+SIM_SRCS = hal_pc.c \
+           $(SRC_DIR)/main_tracker.c \
+           $(SRC_DIR)/logger.c \
+           $(SRC_DIR)/protocol.c \
+           $(SRC_DIR)/memory_monitor.c
+
+ifeq ($(REAL_MODULES),1)
+SIM_SRCS += $(REAL_SRCS)
+endif
+
+sim_tracker: $(SIM_SRCS) \
              $(SHARED_HDRS) \
              $(SRC_DIR)/main_tracker.h \
              $(SRC_DIR)/logger.h \
              $(SRC_DIR)/protocol.h \
-             $(SRC_DIR)/memory_monitor.h
-	$(CC) $(CFLAGS) \
-		hal_pc.c \
-		$(SRC_DIR)/main_tracker.c \
-		$(SRC_DIR)/logger.c \
-		$(SRC_DIR)/protocol.c \
-		$(SRC_DIR)/memory_monitor.c \
-		-o $@ $(LDFLAGS)
+             $(SRC_DIR)/memory_monitor.h \
+             $(SRC_DIR)/alert.h \
+             $(SRC_DIR)/emergency_if.h
+	$(CC) $(CFLAGS) $(SIM_SRCS) -o $@ $(LDFLAGS)
 
 analyze_log: analyze_log.c \
              log_reader.c \

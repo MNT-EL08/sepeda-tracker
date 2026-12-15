@@ -189,6 +189,8 @@ void tracker_init(TrackerAppState *app) {
     gps_uart_init();
     filter_init(&app->filter_st);
     geofence_init(&app->geo_st);
+    alert_init(&app->alert_st);
+    emergency_if_init(&app->em_st);
 #endif
 
     hal_millis(&app->last_tick_ms);
@@ -225,11 +227,20 @@ void tracker_step(TrackerAppState *app) {
 
     /* 3. Jalankan pipeline A -> B -> C */
 #if TRACKER_USE_REAL_MODULES
-    gps_validate_fix(&app->current_fix);
-    filter_update(&app->filter_st, &app->current_fix, &app->filtered_pos);
-    geofence_check(&app->filtered_pos, &app->geo_st, &app->geo_res);
-    alert_update(&app->geo_res);
-    emergency_if_update(&app->geo_res);
+    {
+        const uint16_t dt_s = (period_ms >= 1000UL) ? (uint16_t)(period_ms / 1000UL) : 1u;
+
+        gps_validate(&app->current_fix);
+        filter_update(&app->filter_st, &app->current_fix, &app->filtered_pos);
+        geofence_update(&app->geo_st, &app->filtered_pos, dt_s, &app->geo_res);
+        alert_update(&app->alert_st, &app->geo_res);
+        emergency_if_update(&app->em_st,
+                            &app->geo_res,
+                            app->filtered_pos.t_sec,
+                            app->geo_st.outside_s);
+        hal_warning_set(app->alert_st.warning_active);
+        hal_emergency_set(app->em_st.active);
+    }
 #else
     stub_acq_get_fix(app->epoch_count, &app->current_fix);
     stub_filter_update(&app->filter_st, &app->current_fix, &app->filtered_pos);
@@ -251,6 +262,11 @@ void tracker_step(TrackerAppState *app) {
         logger_log_now(&app->logger_st, &rec, &dropped);
         mem_mon_sample(&app->mem_st, &low_ram);
     }
+
+#if TRACKER_USE_REAL_MODULES
+    /* Reset current_fix setelah dicatat agar putus sinyal tidak mengulang fix basi */
+    memset(&app->current_fix, 0, sizeof(app->current_fix));
+#endif
 
     app->epoch_count++;
 }
