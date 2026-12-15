@@ -85,10 +85,16 @@ static uint8_t point_in_polygon_e6(int32_t lat_e6, int32_t lon_e6) {
 static uint64_t min_edge_distance_m(int32_t lat_e6, int32_t lon_e6) {
     int64_t px = e6_to_mm_x(lon_e6);
     int64_t py = e6_to_mm_y(lat_e6);
-    uint64_t min_dist2_mm2 = UINT64_MAX;
+    uint64_t min_dist_mm = UINT64_MAX;
     uint8_t n = (uint8_t)GEO_GANESHA_POINT_COUNT;
     uint8_t i;
     uint8_t j = (uint8_t)(n - 1U);
+
+    // Batasi ke +-40 km (dist_edge_m dijenuhkan di +-32767 m) agar aman dari overflow int64
+    if (px > 40000000LL)  { px = 40000000LL; }
+    if (px < -40000000LL) { px = -40000000LL; }
+    if (py > 40000000LL)  { py = 40000000LL; }
+    if (py < -40000000LL) { py = -40000000LL; }
 
     for (i = 0U; i < n; ++i) {
         GeoPolyPoint pi;
@@ -106,47 +112,34 @@ static uint64_t min_edge_distance_m(int32_t lat_e6, int32_t lon_e6) {
         int64_t wx = px - ax;
         int64_t wy = py - ay;
 
-        //Proyeksi titik P ke segmen AB (dalam satuan mm^2) 
-        __extension__ typedef __int128 i128_t;
-        i128_t len2 = (i128_t)vx * (i128_t)vx + (i128_t)vy * (i128_t)vy;
-        i128_t dot = (i128_t)wx * (i128_t)vx + (i128_t)wy * (i128_t)vy;
+        int64_t len2 = vx * vx + vy * vy;
+        int64_t dot  = wx * vx + wy * vy;
+        uint64_t dist_mm;
 
-        i128_t dx;
-        i128_t dy;
-        if (len2 <= 0 || dot <= 0) {
-            dx = (i128_t)px - (i128_t)ax;
-            dy = (i128_t)py - (i128_t)ay;
+        if (len2 <= 0LL || dot <= 0LL) {
+            int64_t dx = px - ax;
+            int64_t dy = py - ay;
+            dist_mm = isqrt_u64((uint64_t)(dx * dx) + (uint64_t)(dy * dy));
         } else if (dot >= len2) {
-            dx = (i128_t)px - (i128_t)bx;
-            dy = (i128_t)py - (i128_t)by;
+            int64_t dx = px - bx;
+            int64_t dy = py - by;
+            dist_mm = isqrt_u64((uint64_t)(dx * dx) + (uint64_t)(dy * dy));
         } else {
-            // Titik terdekat pada segmen: A + (dot / len2) * V 
-            i128_t proj_x = (i128_t)ax * len2 + dot * (i128_t)vx;
-            i128_t proj_y = (i128_t)ay * len2 + dot * (i128_t)vy;
-            dx = (i128_t)px * len2 - proj_x;
-            dy = (i128_t)py * len2 - proj_y;
-
-            // Jarak^2 = (dx^2 + dy^2) / len2^2 
-            i128_t num2 = dx * dx + dy * dy;
-            i128_t denom2 = len2 * len2;
-            uint64_t dist2_mm2 = (uint64_t)(num2 / denom2);
-            if (dist2_mm2 < min_dist2_mm2) {
-                min_dist2_mm2 = dist2_mm2;
-            }
-            j = i;
-            continue;
+            // Jarak tegak lurus = |W x V| / |V| (tanpa __int128, aman di AVR)
+            int64_t cross = wx * vy - wy * vx;
+            uint64_t abs_cross = (cross < 0LL) ? (uint64_t)(-cross) : (uint64_t)cross;
+            uint64_t seg_len = isqrt_u64((uint64_t)len2);
+            dist_mm = (seg_len > 0ULL) ? (abs_cross / seg_len) : 0ULL;
         }
 
-        uint64_t dist2_mm2 = (uint64_t)(dx * dx + dy * dy);
-        if (dist2_mm2 < min_dist2_mm2) {
-            min_dist2_mm2 = dist2_mm2;
+        if (dist_mm < min_dist_mm) {
+            min_dist_mm = dist_mm;
         }
 
         j = i;
     }
 
-    uint64_t dist_mm = isqrt_u64(min_dist2_mm2);
-    return (dist_mm + 500ULL) / 1000ULL;
+    return (min_dist_mm + 500ULL) / 1000ULL;
 }
 
 static void write_output(const GeoState *state,
