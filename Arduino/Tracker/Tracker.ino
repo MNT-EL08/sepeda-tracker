@@ -1,22 +1,15 @@
-#include "nmea_parser.h"
-//#include "gps_validate.h"
-NmeaReader reader;
-GpsFix fix;
+/*
+ * Tracker.ino - Wrapper tipis Arduino IDE.
+ * Seluruh logika inti berada di dalam folder src/ dalam bahasa C murni.
+ */
+#include "src/main_tracker.h"
+
+static TrackerAppState g_tracker_app;
 
 void setup() {
-  Serial.begin(9600);
-  nmea_init(&reader);
+    tracker_init(&g_tracker_app);
 }
 
 void loop() {
-  if (Serial.available()) {
-    char line[NMEA_BUF_LEN];
-    size_t n = Serial.readBytesUntil('\n', line, NMEA_BUF_LEN - 1);
-    line[n] = '\0';
-    uint8_t ready;
-    nmea_feed_line(&reader, line, &fix, &ready);
-    if (ready) {
-      //gps_validate(&fix);
-    }
-  }
+    tracker_step(&g_tracker_app);
 }
