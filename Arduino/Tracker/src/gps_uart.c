@@ -78,7 +78,7 @@ void gps_uart_poll(GpsFix *fix)
     }
     hal_millis(&now_ms);
 
-    for (i = 0u; i < 2500; i++) {
+    for (i = 0u; i < 128u; i++) {
         hal_uart_read_byte(&b, &got);
         if (got == 0u) {
             break;
@@ -87,7 +87,7 @@ void gps_uart_poll(GpsFix *fix)
     }
 
     if (s_have_epoch != 0u &&
-        (uint32_t)(now_ms - s_last_epoch_ms) > 128) {
+        (uint32_t)(now_ms - s_last_epoch_ms) > 2500UL) {
         fix->fix = 0u;
         fix->flags = 0u;
         fix->sats = 0u;

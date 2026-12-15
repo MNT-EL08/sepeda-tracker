@@ -23,7 +23,7 @@ extern "C" {
 /* Setel ke 0 untuk mode stub mandiri (sebelum PR A, B, C di-merge).
  * Setel ke 1 setelah header modul A, B, dan C tersedia di src/. */
 #ifndef TRACKER_USE_REAL_MODULES
-#define TRACKER_USE_REAL_MODULES 0
+#define TRACKER_USE_REAL_MODULES 1
 #endif
 
 /* Seluruh state aplikasi dialokasikan secara statis agar pemakaian SRAM

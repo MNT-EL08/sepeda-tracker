@@ -1,6 +1,6 @@
 CC           = gcc
 SRC_DIR      = ../Arduino/Tracker/src
-REAL_MODULES ?= 0
+REAL_MODULES ?= 1
 CFLAGS       = -Wall -Wextra -std=c99 -O2 -I$(SRC_DIR) -DTRACKER_USE_REAL_MODULES=$(REAL_MODULES)
 LDFLAGS      = -lm
 
