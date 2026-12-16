@@ -18,9 +18,15 @@ REAL_SRCS = $(SRC_DIR)/gps_uart.c \
 
 TARGETS = synth_gen sim_tracker analyze_log
 
-.PHONY: all clean
+.PHONY: all test clean
 
 all: $(TARGETS)
+
+test:
+	$(CC) $(CFLAGS) ../tests/test_filter.c $(SRC_DIR)/filter.c $(SRC_DIR)/outlier_gate.c $(SRC_DIR)/geo_math.c -o test_filter $(LDFLAGS)
+	$(CC) $(CFLAGS) -I. ../tests/test_protocol_logger.c $(SRC_DIR)/protocol.c $(SRC_DIR)/logger.c $(SRC_DIR)/memory_monitor.c log_reader.c stats.c -o test_protocol_logger $(LDFLAGS)
+	./test_filter
+	./test_protocol_logger
 
 synth_gen: synth_gen.c $(SHARED_HDRS)
 	$(CC) $(CFLAGS) synth_gen.c -o $@ $(LDFLAGS)
@@ -51,6 +57,7 @@ analyze_log: analyze_log.c \
              plot_export.c \
              $(SRC_DIR)/protocol.c \
              $(SHARED_HDRS) \
+             $(SRC_DIR)/geo_polygon_data.h \
              log_reader.h \
              stats.h \
              plot_export.h \
@@ -64,4 +71,4 @@ analyze_log: analyze_log.c \
 		-o $@ $(LDFLAGS)
 
 clean:
-	rm -f $(TARGETS) *.exe *.svg *.gp *.dat
+	rm -f $(TARGETS) test_filter test_protocol_logger *.exe *.svg *.gp *.dat

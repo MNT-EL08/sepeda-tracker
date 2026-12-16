@@ -103,13 +103,13 @@ sepeda-tracker/
 │           ├── gps_validate.c/.h    # (Anggota A) validasi fix, satelit, & HDOP
 │           ├── filter.c/.h          # (Anggota B) filter posisi fixed-point
 │           ├── outlier_gate.c/.h    # (Anggota B) penolakan lompatan kecepatan
-│           ├── geo_math.c/.h        # (Anggota B) kalkulasi jarak & bearing lokal
+│           ├── geo_math.c/.h        # (Anggota B) kalkulasi jarak & selisih waktu integer
 │           ├── geofence.c/.h        # (Anggota C) uji titik dalam poligon
-│           ├── geo_polygon_data.h   # (Anggota C) titik batas Kampus Ganesha
+│           ├── geo_polygon_data.h   # (Anggota C) 12 titik batas Kampus Ganesha
 │           ├── alert.c/.h           # (Anggota C) state machine warning/emergency
 │           └── emergency_if.c/.h    # (Anggota C) antarmuka pin indikator emergency
 ├── pc/
-│   ├── Makefile                     # otomasi build synth_gen, sim_tracker, analyze_log
+│   ├── Makefile                     # otomasi build & test PC
 │   ├── synth_gen.c                  # generator skenario uji NMEA & CSV sintetis
 │   ├── hal_pc.c                     # implementasi HAL PC & runner sim_tracker
 │   ├── log_reader.c/.h              # pembaca CSV toleran baris rusak & parser #MEM
@@ -119,11 +119,14 @@ sepeda-tracker/
 ├── tools/
 │   └── dashboard.html               # viewer & replay interaktif offline di browser
 ├── data/
-│   ├── input/                       # rekaman NMEA & data uji sintetis (.nmea)
+│   ├── input/                       # data uji NMEA sintetis (.nmea)
 │   ├── output/                      # hasil log CSV & grafik spasial (.csv, .svg)
-│   └── polygon/                     # koordinat batas Kampus Ganesha
-├── tests/                           # skenario & dokumentasi hasil pengujian
-└── docs/                            # laporan akhir, flowchart, DFD, & slide
+│   └── polygon/                     # koordinat batas Kampus Ganesha (ganesha.csv)
+├── tests/
+│   ├── test_filter.c                # unit test modul B (geo_math, outlier_gate, filter)
+│   └── test_protocol_logger.c       # unit test modul D (protocol, logger, memory, stats)
+└── docs/
+    └── arsitektur_dfd.md            # DFD, flowchart sistem, & ringkasan evaluasi PC
 ```
 
 ---
@@ -133,9 +136,9 @@ sepeda-tracker/
 | Komponen | Keterangan |
 |---|---|
 | Mikrokontroler | Arduino Uno / Nano (ATmega328P, 2 KB SRAM, 32 KB Flash) |
-| Modul GPS | u-blox  NEO-7M (UART 9600 bps, NMEA 0183) |
-| Indikator Warning | LED kuning pada pin `PIN_WARNING` (lihat `config.h`) |
-| Indikator Emergency | LED merah / buzzer pada pin `PIN_EMERGENCY` (lihat `config.h`) |
+| Modul GPS | u-blox NEO-6M (UART 9600 bps, NMEA 0183) |
+| Indikator Warning | LED kuning pada pin `PIN_WARNING` (`8` pada `config.h`) |
+| Indikator Emergency | LED merah / buzzer pada pin `PIN_EMERGENCY` (`7` pada `config.h`) |
 | Catu Daya & Logging | Power bank (operasi mandiri) atau koneksi USB ke laptop (perekaman log CSV) |
 
 ### Wiring Dasar
@@ -144,8 +147,8 @@ sepeda-tracker/
 |---|---|
 | VCC | 5V / 3.3V _(sesuai spesifikasi modul)_ |
 | GND | GND |
-| TX | Pin RX (`GPS_RX_PIN` pada `config.h`) |
-| RX | Pin TX (`GPS_TX_PIN` pada `config.h`) |
+| TX | Pin RX (`PIN_GPS_RX` = `4` pada `config.h`) |
+| RX | Pin TX (`PIN_GPS_TX` = `3` pada `config.h`) |
 
 > Seluruh definisi pin dan baud rate mengacu pada `Arduino/Tracker/src/config.h`.
 
@@ -156,7 +159,7 @@ sepeda-tracker/
 1. Pasang [Arduino IDE](https://www.arduino.cc/en/software).
 2. Clone repositori:
    ```bash
-   git clone [https://github.com/MNT-EL08/sepeda-tracker.git](https://github.com/MNT-EL08/sepeda-tracker.git)
+   git clone https://github.com/MNT-EL08/sepeda-tracker.git
    ```
 3. Buka file **`Arduino/Tracker/Tracker.ino`** di Arduino IDE. Seluruh file `.c`, `.h`, dan `.cpp` sudah tersimpan di dalam subfolder `src/` milik sketch sehingga otomatis ikut dikompilasi oleh Arduino IDE.
 4. Untuk mengganti antara mode *stub* (uji kerangka) dan integrasi modul penuh A–C, atur makro di `Arduino/Tracker/src/main_tracker.h`:
@@ -177,6 +180,7 @@ Kebutuhan: compiler C (`gcc`) dan `make` (atau `mingw32-make` di Windows). Visua
 ```bash
 cd pc
 make            # gunakan 'mingw32-make' jika memakai MinGW di Windows
+make test       # kompilasi & jalankan unit test modul B dan modul D
 ```
 
 Perintah di atas menghasilkan tiga program executable: `synth_gen`, `sim_tracker`, dan `analyze_log`.
@@ -191,11 +195,11 @@ Perintah di atas menghasilkan tiga program executable: `synth_gen`, `sim_tracker
 ./sim_tracker --in ../data/input/cross.nmea --out ../data/output/sim_cross.csv --pin-log
 
 # 3. Analisis log CSV (CEP50/CEP95, distribusi state) dan ekspor plot spasial SVG
-./analyze_log --in ../data/output/sim_cross.csv --svg ../data/output/plot_cross.svg
+./analyze_log --in ../data/output/sim_cross.csv --poly ../data/polygon/ganesha.csv --svg ../data/output/plot_cross.svg
 ```
 
 Opsi tambahan pada `analyze_log`:
-- `--poly <polygon.csv>` : memuat koordinat poligon batas kampus dari file eksternal (default menggunakan poligon referensi sekitar Kampus Ganesha).
+- `--poly <polygon.csv>` : memuat koordinat poligon batas kampus dari file eksternal (default menggunakan poligon 12 titik `GEO_GANESHA_POLY` dari `geo_polygon_data.h`).
 - `--gp <output.gp>` : mengekspor berkas `.dat` dan skrip `.gp` apabila ingin merender grafik menggunakan `gnuplot`.
 - **Viewer Interaktif Offline:** Buka `tools/dashboard.html` di browser dan muat file `.csv` hasil simulasi/lapangan untuk memutar animasi lintasan dan perubahan status secara interaktif.
 
@@ -207,26 +211,28 @@ Setiap baris data CSV merepresentasikan satu epoch (1 Hz) yang diformat oleh `pr
 
 | Kolom | Tipe | Keterangan |
 |---|---|---|
-| `t_sec` | `uint32` | Waktu relatif sejak sistem menyala (detik) |
-| `lat_raw_e6`, `lon_raw_e6` | `int32` | Koordinat mentah GPS dalam mikro-derajat ($10^{-6}$ derajat $\approx 0{,}11\text{ m}$) |
-| `lat_filt_e6`, `lon_filt_e6` | `int32` | Koordinat setelah *outlier gating* dan *filtering* (mikro-derajat) |
+| `t` | `uint32` | Waktu relatif / UTC dalam detik (`t_sec`) |
+| `lat_raw`, `lon_raw` | `int32` | Koordinat mentah GPS dalam mikro-derajat ($10^{-6}$ derajat $\approx 0{,}11\text{ m}$) |
+| `lat_filt`, `lon_filt` | `int32` | Koordinat setelah *outlier gating* dan *filtering* (mikro-derajat) |
 | `fix` | `uint8` | Kualitas *fix* GPS (`0` = no fix, `1` = GPS SPS, `2` = DGPS) |
 | `sats` | `uint8` | Jumlah satelit yang digunakan |
-| `hdop_x10` | `uint16` | Nilai HDOP dikali 10 (misal `12` berarti HDOP `1,2`) |
-| `dist_edge_m` | `int16` | Jarak bertanda ke tepi poligon dalam meter (`+` di dalam, `-` di luar) |
+| `hdop` | `uint16` | Nilai HDOP dikali 10 (misal `12` berarti HDOP `1,2`) |
 | `state` | `uint8` | Status *state machine* (`0`=INIT, `1`=NO_FIX, `2`=INSIDE, `3`=NEAR_BOUNDARY, `4`=OUTSIDE_PENDING, `5`=OUTSIDE_CONFIRMED) |
+| `dist_edge` | `int16` | Jarak bertanda ke tepi poligon dalam meter (`+` di dalam, `-` di luar) |
 | `warning` | `uint8` | Status peringatan (`1` jika aktif, `0` jika tidak) |
 | `emergency` | `uint8` | Status darurat (`1` jika terpicu, `0` jika tidak) |
 
 Contoh keluaran log (termasuk baris komentar diagnostik `#` dari `memory_monitor.c`):
 
 ```csv
-#MEM_INIT,1420
-t_sec,lat_raw_e6,lon_raw_e6,lat_filt_e6,lon_filt_e6,fix,sats,hdop_x10,dist_edge_m,state,warning,emergency
-1,-6891500,107610700,-6891500,107610700,1,8,11,55,2,0,0
-2,-6891532,107610701,-6891522,107610701,1,8,11,52,2,0,0
-#MEM_MIN,1396
+#MEM_INIT,65535
+t,lat_raw,lon_raw,lat_filt,lon_filt,fix,sats,hdop,state,dist_edge,warning,emergency
+36000,-6891513,107610697,-6891513,107610697,1,8,12,2,160,0,0
+36001,-6891523,107610713,-6891515,107610699,1,8,12,2,159,0,0
+#MEM_MIN,65535
+#MEM_LAST,65535
 ```
+_(Nilai `65535` muncul saat simulasi di PC; pada Arduino AVR nilainya berupa sisa SRAM bebas dalam byte.)_
 
 ---
 
@@ -240,13 +246,15 @@ Seluruh parameter sistem tersimpan terpusat di `Arduino/Tracker/src/config.h` be
 | `PC_BAUD` | `115200` | Baud rate komunikasi log CSV ke PC |
 | `GPS_UPDATE_HZ` | `1` | Frekuensi pemrosesan utama (1 siklus/detik) |
 | `MIN_SATS` | `4` | Jumlah satelit minimal untuk posisi 3D yang valid |
-| `MAX_HDOP_X10` | `50` | Batas maksimum HDOP (`5,0`) sebelum sampel ditolak |
-| `MAX_SPEED_CMS` | `1000` | Batas kecepatan wajar sepeda kampus (`10,0 m/s` atau `36 km/jam`) |
-| `EMA_ALPHA_NUM / DEN` | `3 / 10` | Koefisien *Exponential Moving Average* ($\alpha = 0{,}3$) |
-| `NEAR_BOUNDARY_M` | `15` | Jarak ambang zona mendekati batas poligon (`15 m`) |
+| `HDOP_MAX_X10` | `50` | Batas maksimum HDOP (`5,0`) sebelum sampel ditolak |
+| `GATE_MAX_SPEED_CMPS` | `1000` | Batas kecepatan wajar sepeda kampus (`10,0 m/s` atau `36 km/jam`) |
+| `EMA_ALPHA_Q8` | `77` | Koefisien *Exponential Moving Average* (`77/256 ≈ 0,30`) |
+| `GEO_MARGIN_M` | `8` | Jarak ambang zona mendekati batas poligon (`8 m`) |
 | `N_OUTSIDE_CONFIRM` | `5` | Jumlah sampel beruntun di luar batas sebelum konfirmasi |
+| `N_INSIDE_CONFIRM` | `3` | Jumlah sampel beruntun di dalam batas untuk hysteresis |
 | `EMERGENCY_DELAY_S` | `10` | Jeda waktu peringatan sebelum eskalasi ke status *emergency* |
-| `NO_FIX_TIMEOUT_S` | `10` | Batas waktu kehilangan sinyal sebelum masuk status `TS_NO_FIX` |
+| `NOFIX_TIMEOUT_S` | `10` | Batas waktu kehilangan sinyal sebelum masuk status `TS_NO_FIX` |
+| `MEM_FREE_MIN_BYTES` | `300` | Ambang peringatan sisa SRAM bebas di Arduino |
 
 ### Mengubah Poligon Geofence
 
@@ -300,7 +308,7 @@ _(Diisi setelah pengujian lapangan selesai. Contoh: penurunan akurasi sinyal GPS
 
 | Item | Lokasi / Tautan |
 |---|---|
-| Laporan Akhir | `docs/` |
+| Laporan / DFD / Flowchart | [`docs/arsitektur_dfd.md`](docs/arsitektur_dfd.md) |
 | Slide Presentasi | _(isi tautan)_ |
 | Video Demo (maks. 10 menit) | _(isi tautan)_ |
 

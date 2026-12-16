@@ -89,9 +89,9 @@ static void stub_geofence_check(const FilteredPos *pos,
         return;
     }
 
-    /* Anggap batas selatan kampus berada 60 m dari GEO_REF_LAT_E6 */
-    delta_lat_e6 = GEO_REF_LAT_E6 - pos->lat_e6;
-    dist_m = 60 - ((delta_lat_e6 * (int32_t)GEO_MM_PER_E6_LAT) / 1000);
+    /* Selaras dengan batas selatan Kampus Ganesha pada geo_polygon_data.h */
+    delta_lat_e6 = pos->lat_e6 - (-6892950L);
+    dist_m = (delta_lat_e6 * (int32_t)GEO_MM_PER_E6_LAT) / 1000;
 
     if (dist_m > 32767) { dist_m = 32767; }
     if (dist_m < -32767) { dist_m = -32767; }

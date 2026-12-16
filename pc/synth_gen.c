@@ -172,19 +172,23 @@ static void generate_sample(ScenarioType scen,
             break;
 
         case SCEN_CROSS: {
-            /* Anggap batas selatan berada ~60 m di selatan GEO_REF_LAT_E6 (~540 unit e6).
-             * 1/3 awal: mendekat batas; 1/3 tengah: keluar kampus; 1/3 akhir: masuk lagi. */
+            /* Batas selatan poligon Kampus Ganesha (geo_polygon_data.h) berada di
+             * lat_e6 = -6892950 (~161 m di selatan GEO_REF_LAT_E6 = -6891500).
+             * 1/3 awal: bergerak mendekati & melintasi batas selatan;
+             * 1/3 tengah: berada di luar batas selatan (~50 m) agar WARNING & EMERGENCY aktif;
+             * 1/3 akhir: berbalik ke utara masuk kembali ke dalam kampus. */
             uint32_t third = (total >= 3u) ? (total / 3u) : 1u;
+            int32_t start_lat = GEO_REF_LAT_E6 - 1050L; /* -6892550 (~44 m di utara batas) */
             if (idx < third) {
-                s->true_lat_e6 = GEO_REF_LAT_E6 - (int32_t)(idx * 25u);
+                s->true_lat_e6 = start_lat - (int32_t)(idx * 25u);
             } else if (idx < (third * 2u)) {
                 uint32_t k = idx - third;
-                s->true_lat_e6 = GEO_REF_LAT_E6 - (int32_t)(third * 25u) - (int32_t)(k * 20u);
+                s->true_lat_e6 = start_lat - (int32_t)(third * 25u) - (int32_t)(k * 20u);
             } else {
                 uint32_t k = idx - (third * 2u);
-                s->true_lat_e6 = GEO_REF_LAT_E6 - (int32_t)((third * 2u) * 20u) + (int32_t)(k * 35u);
+                s->true_lat_e6 = start_lat - (int32_t)(third * 45u) + (int32_t)(k * 45u);
             }
-            s->true_lon_e6 = GEO_REF_LON_E6 + (int32_t)(idx * 8u);
+            s->true_lon_e6 = GEO_REF_LON_E6 + (int32_t)(idx * 5u);
             break;
         }
 
@@ -312,8 +316,9 @@ static void write_nmea_epoch(FILE *fp, const SimSample *s) {
 }
 
 static void write_csv_epoch(FILE *fp, const SimSample *s, uint8_t *outside_cnt, uint8_t *emerg_latch) {
-    int32_t delta_lat_e6 = GEO_REF_LAT_E6 - s->filt_lat_e6;
-    int32_t dist_m = 60 - ((delta_lat_e6 * (int32_t)GEO_MM_PER_E6_LAT) / 1000);
+    /* Selaras dengan batas selatan Kampus Ganesha (lat_e6 = -6892950) */
+    int32_t delta_lat_e6 = s->filt_lat_e6 - (-6892950L);
+    int32_t dist_m = (delta_lat_e6 * (int32_t)GEO_MM_PER_E6_LAT) / 1000;
     uint8_t state = (uint8_t)TS_TRACKING_INSIDE;
     uint8_t warning = 0u;
 

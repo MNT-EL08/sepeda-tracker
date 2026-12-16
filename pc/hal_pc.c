@@ -233,10 +233,16 @@ int main(int argc, char **argv) {
         while (g_eof_reached == 0u) {
             tracker_step(&app);
         }
-        /* Majukan satu periode tambahan agar baris terakhir ikut diproses */
-        g_sim_ms += (1000UL / (uint32_t)GPS_UPDATE_HZ);
-        tracker_step(&app);
+        /* Jika masih ada data fix yang belum sempat diproses pada tick terakhir,
+         * majukan satu periode agar epoch tersebut ikut dicatat tanpa menambah
+         * baris dummy t=0/fix=0 ketika buffer sudah kosong. */
+        if ((app.current_fix.flags & (GPSF_HAVE_GGA | GPSF_HAVE_RMC)) != 0u) {
+            g_sim_ms += (1000UL / (uint32_t)GPS_UPDATE_HZ);
+            tracker_step(&app);
+        }
     }
+
+    mem_mon_report_summary(&app.mem_st);
 
     if (g_in_fp != NULL && g_in_fp != stdin) {
         fclose(g_in_fp);

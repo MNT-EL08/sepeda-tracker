@@ -2,6 +2,7 @@
  * plot_export.c - Implementasi generator grafik SVG mandiri dan skrip gnuplot.
  */
 #include "plot_export.h"
+#include "geo_polygon_data.h"
 
 #include <stdio.h>
 #include <stdlib.h>
@@ -202,26 +203,22 @@ static void world_to_svg(double x,
 /* ---- API Publik --------------------------------------------------- */
 
 void plot_poly_init_default(PlotPolygon *poly) {
+    uint8_t i;
+
     if (poly == NULL) {
         return;
     }
     memset(poly, 0, sizeof(*poly));
 
-    /* Kotak batas awal di sekitar GEO_REF_LAT_E6 / GEO_REF_LON_E6
-     * (selaras dengan batas selatan 60 m pada mode stub main_tracker.c) */
-    poly->lat_e6[0] = GEO_REF_LAT_E6 + 540L;
-    poly->lon_e6[0] = GEO_REF_LON_E6 - 545L;
-
-    poly->lat_e6[1] = GEO_REF_LAT_E6 + 540L;
-    poly->lon_e6[1] = GEO_REF_LON_E6 + 545L;
-
-    poly->lat_e6[2] = GEO_REF_LAT_E6 - 540L;
-    poly->lon_e6[2] = GEO_REF_LON_E6 + 545L;
-
-    poly->lat_e6[3] = GEO_REF_LAT_E6 - 540L;
-    poly->lon_e6[3] = GEO_REF_LON_E6 - 545L;
-
-    poly->count      = 4u;
+    /* Muat poligon default langsung dari GEO_GANESHA_POLY (geo_polygon_data.h)
+     * agar grafik SVG/gnuplot selaras dengan logika geofence firmware. */
+    for (i = 0u; i < (uint8_t)GEO_GANESHA_POINT_COUNT && i < (uint8_t)POLY_MAX_POINTS; i++) {
+        GeoPolyPoint pt;
+        geo_poly_get_point(i, &pt);
+        poly->lat_e6[i] = pt.lat_e6;
+        poly->lon_e6[i] = pt.lon_e6;
+        poly->count++;
+    }
     poly->is_default = 1u;
 }
 

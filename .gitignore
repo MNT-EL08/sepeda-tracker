@@ -2,4 +2,6 @@ pc/*.exe
 pc/synth_gen
 pc/sim_tracker
 pc/analyze_log
+pc/test_filter
+pc/test_protocol_logger
 *.o

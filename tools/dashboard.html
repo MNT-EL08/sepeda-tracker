@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Replay Dashboard — Position Tracker Sepeda Kampus</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --border: #cbd5e1;
+      --text: #0f172a;
+      --muted: #475569;
+      --ok: #059669;
+      --warn: #d97706;
+      --emerg: #dc2626;
+      --blue: #2563eb;
+      --orange: #f97316;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 16px;
+    }
+    h1 { margin: 0 0 4px; font-size: 20px; }
+    .sub { margin: 0 0 14px; color: var(--muted); font-size: 13px; }
+    .toolbar, .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 10px 14px;
+      margin-bottom: 12px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 320px;
+      gap: 12px;
+    }
+    @media (max-width: 900px) {
+      .grid { grid-template-columns: 1fr; }
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+    }
+    svg {
+      width: 100%;
+      height: 540px;
+      background: #f9fafb;
+      border: 1px solid #e2e8f0;
+      border-radius: 6px;
+      display: block;
+    }
+    button {
+      padding: 6px 12px;
+      border: 1px solid var(--border);
+      background: #fff;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+    }
+    button:hover { background: #f1f5f9; }
+    button.primary { background: var(--blue); color: #fff; border-color: var(--blue); }
+    button.primary:hover { background: #1d4ed8; }
+    input[type="range"] { flex: 1; min-width: 160px; }
+    .kv {
+      display: grid;
+      grid-template-columns: 130px 1fr;
+      row-gap: 6px;
+      font-size: 13px;
+    }
+    .kv .k { color: var(--muted); }
+    .kv .v { font-weight: 600; font-family: ui-monospace, Consolas, monospace; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      color: #fff;
+      background: var(--muted);
+    }
+    .badge.ok { background: var(--ok); }
+    .badge.warn { background: var(--warn); }
+    .badge.emerg { background: var(--emerg); }
+    .section-title { font-size: 14px; font-weight: 700; margin: 0 0 10px; }
+    .legend { font-size: 12px; color: var(--muted); margin-top: 10px; line-height: 1.7; }
+    .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; }
+  </style>
+</head>
+<body>
+  <h1>Position Tracker Sepeda Kampus — Interactive Replay</h1>
+  <p class="sub">Muat file log CSV hasil <code>sim_tracker</code> atau rekaman Arduino (<code>data/output/*.csv</code>) secara offline.</p>
+
+  <div class="toolbar">
+    <label><strong>Log CSV:</strong> <input type="file" id="csvFile" accept=".csv,.txt"></label>
+    <label><strong>Polygon CSV (opsional):</strong> <input type="file" id="polyFile" accept=".csv,.txt"></label>
+    <span id="fileStatus" style="font-size:13px;color:var(--muted);">Belum ada file dimuat (menggunakan poligon default Kampus Ganesha).</span>
+  </div>
+
+  <div class="controls">
+    <button id="playBtn" class="primary" disabled>Play</button>
+    <button id="resetBtn" disabled>Reset</button>
+    <label style="font-size:13px;">Kecepatan:
+      <select id="speedSel">
+        <option value="500">2x (500 ms)</option>
+        <option value="200" selected>5x (200 ms)</option>
+        <option value="80">12x (80 ms)</option>
+      </select>
+    </label>
+    <input type="range" id="scrubber" min="0" max="0" value="0" disabled>
+    <span id="epochLabel" style="font-size:13px;font-family:monospace;">0 / 0</span>
+  </div>
+
+  <div class="grid">
+    <div class="card">
+      <svg id="mapSvg" viewBox="0 0 800 540"></svg>
+      <div class="legend">
+        <span class="dot" style="background:#059669;"></span>Batas Polygon Kampus &nbsp;
+        <span class="dot" style="background:#f97316;"></span>Lintasan Mentah (Raw) &nbsp;
+        <span class="dot" style="background:#2563eb;"></span>Lintasan Terfilter &nbsp;
+        <span class="dot" style="background:#eab308;"></span>Warning &nbsp;
+        <span class="dot" style="background:#dc2626;"></span>Emergency
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="section-title">Telemetri Epoch Aktif</div>
+      <div class="kv">
+        <div class="k">Waktu (t_sec)</div><div class="v" id="vTime">-</div>
+        <div class="k">State</div><div class="v" id="vState">-</div>
+        <div class="k">Jarak ke Tepi</div><div class="v" id="vDist">-</div>
+        <div class="k">Fix / Sats / HDOP</div><div class="v" id="vQual">-</div>
+        <div class="k">Raw (lat, lon)</div><div class="v" id="vRaw">-</div>
+        <div class="k">Filt (lat, lon)</div><div class="v" id="vFilt">-</div>
+        <div class="k">Indikator</div><div class="v" id="vAlert">-</div>
+      </div>
+      <hr style="border:none;border-top:1px solid #e2e8f0;margin:14px 0;">
+      <div class="section-title">Ringkasan Log & Memori</div>
+      <div class="kv">
+        <div class="k">Record Valid</div><div class="v" id="sValid">0</div>
+        <div class="k">Baris Rusak</div><div class="v" id="sBad">0</div>
+        <div class="k">Total Warning</div><div class="v" id="sWarn">0</div>
+        <div class="k">Total Emergency</div><div class="v" id="sEmerg">0</div>
+        <div class="k">Diagnostik #MEM</div><div class="v" id="sMem">-</div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const GEO_REF_LAT_E6 = -6891500;
+    const GEO_REF_LON_E6 = 107610700;
+    const MM_LAT = 0.111;
+    const MM_LON = 0.110;
+    const STATE_NAMES = [
+      "TS_INIT",
+      "TS_NO_FIX",
+      "TS_TRACKING_INSIDE",
+      "TS_NEAR_BOUNDARY",
+      "TS_OUTSIDE_PENDING",
+      "TS_OUTSIDE_CONFIRMED"
+    ];
+
+    /* Sinkron dengan Arduino/Tracker/src/geo_polygon_data.h */
+    let polygon = [
+      [-6892950, 107610450], [-6892990, 107608650], [-6891350, 107608450],
+      [-6889400, 107608350], [-6888250, 107608600], [-6887950, 107610300],
+      [-6888200, 107612150], [-6889650, 107612550], [-6891250, 107612650],
+      [-6892650, 107612500], [-6892910, 107611850], [-6892950, 107611100]
+    ];
+
+    let records = [];
+    let currentIdx = 0;
+    let timer = null;
+    let vp = null;
+
+    const svg = document.getElementById("mapSvg");
+    const playBtn = document.getElementById("playBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const scrubber = document.getElementById("scrubber");
+    const speedSel = document.getElementById("speedSel");
+
+    function toMeters(latE6, lonE6) {
+      return {
+        x: (lonE6 - GEO_REF_LON_E6) * MM_LON,
+        y: (latE6 - GEO_REF_LAT_E6) * MM_LAT
+      };
+    }
+
+    function computeViewport() {
+      let minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity;
+      const pushPt = (p) => {
+        if (p.x < minX) minX = p.x;
+        if (p.x > maxX) maxX = p.x;
+        if (p.y < minY) minY = p.y;
+        if (p.y > maxY) maxY = p.y;
+      };
+      polygon.forEach(([la, lo]) => pushPt(toMeters(la, lo)));
+      records.forEach((r) => {
+        if (r.fix > 0) {
+          pushPt(toMeters(r.latRaw, r.lonRaw));
+          pushPt(toMeters(r.latFilt, r.lonFilt));
+        }
+      });
+      if (!isFinite(minX)) { minX = -200; maxX = 200; minY = -200; maxY = 200; }
+      const spanX = Math.max(20, maxX - minX);
+      const spanY = Math.max(20, maxY - minY);
+      const x0 = minX - spanX * 0.1, x1 = maxX + spanX * 0.1;
+      const y0 = minY - spanY * 0.1, y1 = maxY + spanY * 0.1;
+      const pad = 36;
+      const w = 800 - 2 * pad, h = 540 - 2 * pad;
+      const scale = Math.min(w / (x1 - x0), h / (y1 - y0));
+      const extraX = (w - (x1 - x0) * scale) / 2;
+      const extraY = (h - (y1 - y0) * scale) / 2;
+      vp = {
+        x0: pad + extraX,
+        y0: pad + extraY,
+        minX: x0,
+        maxY: y1,
+        scale
+      };
+    }
+
+    function project(latE6, lonE6) {
+      const m = toMeters(latE6, lonE6);
+      return [
+        vp.x0 + (m.x - vp.minX) * vp.scale,
+        vp.y0 + (vp.maxY - m.y) * vp.scale
+      ];
+    }
+
+    function el(tag, attrs) {
+      const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
+      for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+      return n;
+    }
+
+    function render() {
+      if (!vp) computeViewport();
+      svg.innerHTML = "";
+
+      const polyPts = polygon.map(([la, lo]) => project(la, lo).map(v => v.toFixed(1)).join(",")).join(" ");
+      svg.appendChild(el("polygon", {
+        points: polyPts,
+        fill: "#10b981", "fill-opacity": "0.12",
+        stroke: "#059669", "stroke-width": "2.2", "stroke-dasharray": "6,3"
+      }));
+
+      if (records.length === 0) return;
+
+      const slice = records.slice(0, currentIdx + 1).filter(r => r.fix > 0);
+      if (slice.length > 0) {
+        const rawPts = slice.map(r => project(r.latRaw, r.lonRaw).map(v => v.toFixed(1)).join(",")).join(" ");
+        svg.appendChild(el("polyline", {
+          points: rawPts, fill: "none", stroke: "#f97316", "stroke-width": "1.3", "stroke-opacity": "0.65"
+        }));
+
+        const filtPts = slice.map(r => project(r.latFilt, r.lonFilt).map(v => v.toFixed(1)).join(",")).join(" ");
+        svg.appendChild(el("polyline", {
+          points: filtPts, fill: "none", stroke: "#2563eb", "stroke-width": "2.5"
+        }));
+
+        slice.forEach((r, idx) => {
+          const [cx, cy] = project(r.latFilt, r.lonFilt);
+          if (r.emergency) {
+            svg.appendChild(el("circle", { cx, cy, r: 5, fill: "#dc2626" }));
+          } else if (r.warning) {
+            svg.appendChild(el("circle", { cx, cy, r: 4, fill: "#eab308" }));
+          }
+          if (idx === slice.length - 1) {
+            svg.appendChild(el("circle", {
+              cx, cy, r: 7, fill: "none",
+              stroke: r.emergency ? "#dc2626" : (r.warning ? "#d97706" : "#1d4ed8"),
+              "stroke-width": "2.2"
+            }));
+          }
+        });
+      }
+
+      const r = records[currentIdx];
+      document.getElementById("epochLabel").textContent = `${currentIdx + 1} / ${records.length}`;
+      document.getElementById("vTime").textContent = `${r.t} s`;
+      document.getElementById("vState").textContent = `${r.state} (${STATE_NAMES[r.state] || "UNKNOWN"})`;
+      document.getElementById("vDist").textContent = `${r.distEdge} m`;
+      document.getElementById("vQual").textContent = `fix=${r.fix} | sats=${r.sats} | HDOP=${(r.hdop / 10).toFixed(1)}`;
+      document.getElementById("vRaw").textContent = `${(r.latRaw / 1e6).toFixed(6)}, ${(r.lonRaw / 1e6).toFixed(6)}`;
+      document.getElementById("vFilt").textContent = `${(r.latFilt / 1e6).toFixed(6)}, ${(r.lonFilt / 1e6).toFixed(6)}`;
+
+      const alertEl = document.getElementById("vAlert");
+      if (r.emergency) {
+        alertEl.innerHTML = `<span class="badge emerg">EMERGENCY</span>`;
+      } else if (r.warning) {
+        alertEl.innerHTML = `<span class="badge warn">WARNING</span>`;
+      } else {
+        alertEl.innerHTML = `<span class="badge ok">AMAN</span>`;
+      }
+    }
+
+    function stopPlay() {
+      if (timer) { clearInterval(timer); timer = null; }
+      playBtn.textContent = "Play";
+    }
+
+    function parseLogCsv(text) {
+      const lines = text.split(/\r?\n/);
+      const out = [];
+      let bad = 0, warnCnt = 0, emergCnt = 0;
+      const mem = {};
+
+      for (const raw of lines) {
+        const line = raw.trim();
+        if (!line) continue;
+        if (line.startsWith("#")) {
+          const [tag, val] = line.slice(1).split(",");
+          if (tag && val !== undefined) mem[tag] = val;
+          continue;
+        }
+        if (line.startsWith("t,lat_raw")) continue;
+        const p = line.split(",");
+        if (p.length !== 12) { bad++; continue; }
+        const nums = p.map(Number);
+        if (nums.some(n => Number.isNaN(n))) { bad++; continue; }
+        const rec = {
+          t: nums[0], latRaw: nums[1], lonRaw: nums[2],
+          latFilt: nums[3], lonFilt: nums[4],
+          fix: nums[5], sats: nums[6], hdop: nums[7],
+          state: nums[8], distEdge: nums[9],
+          warning: nums[10], emergency: nums[11]
+        };
+        if (rec.warning) warnCnt++;
+        if (rec.emergency) emergCnt++;
+        out.push(rec);
+      }
+      return { out, bad, warnCnt, emergCnt, mem };
+    }
+
+    document.getElementById("csvFile").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      stopPlay();
+      const text = await file.text();
+      const res = parseLogCsv(text);
+      records = res.out;
+      currentIdx = 0;
+      vp = null;
+
+      document.getElementById("sValid").textContent = String(records.length);
+      document.getElementById("sBad").textContent = String(res.bad);
+      document.getElementById("sWarn").textContent = String(res.warnCnt);
+      document.getElementById("sEmerg").textContent = String(res.emergCnt);
+      const memText = res.mem.MEM_INIT
+        ? `init=${res.mem.MEM_INIT} min=${res.mem.MEM_MIN ?? "-"}`
+        : "-";
+      document.getElementById("sMem").textContent = memText;
+      document.getElementById("fileStatus").textContent = `Dimuat: ${file.name} (${records.length} epoch)`;
+
+      const hasData = records.length > 0;
+      playBtn.disabled = !hasData;
+      resetBtn.disabled = !hasData;
+      scrubber.disabled = !hasData;
+      scrubber.max = hasData ? String(records.length - 1) : "0";
+      scrubber.value = "0";
+      render();
+    });
+
+    document.getElementById("polyFile").addEventListener("change", async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const text = await file.text();
+      const pts = [];
+      for (const raw of text.split(/\r?\n/)) {
+        const line = raw.trim();
+        if (!line || line.startsWith("#")) continue;
+        const p = line.split(/[,;\s]+/).map(Number);
+        if (p.length >= 2 && !Number.isNaN(p[0]) && !Number.isNaN(p[1])) {
+          const la = Math.abs(p[0]) <= 180 ? Math.round(p[0] * 1e6) : Math.round(p[0]);
+          const lo = Math.abs(p[1]) <= 180 ? Math.round(p[1] * 1e6) : Math.round(p[1]);
+          pts.push([la, lo]);
+        }
+      }
+      if (pts.length >= 3) {
+        polygon = pts;
+        vp = null;
+        render();
+      }
+    });
+
+    playBtn.addEventListener("click", () => {
+      if (timer) { stopPlay(); return; }
+      if (currentIdx >= records.length - 1) currentIdx = 0;
+      playBtn.textContent = "Pause";
+      timer = setInterval(() => {
+        if (currentIdx < records.length - 1) {
+          currentIdx++;
+          scrubber.value = String(currentIdx);
+          render();
+        } else {
+          stopPlay();
+        }
+      }, Number(speedSel.value));
+    });
+
+    resetBtn.addEventListener("click", () => {
+      stopPlay();
+      currentIdx = 0;
+      scrubber.value = "0";
+      render();
+    });
+
+    scrubber.addEventListener("input", () => {
+      stopPlay();
+      currentIdx = Number(scrubber.value);
+      render();
+    });
+
+    render();
+  </script>
+</body>
+</html>

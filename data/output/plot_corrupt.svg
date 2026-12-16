@@ -1,0 +1,112 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="680" viewBox="0 0 920 680">
+<style>
+  text { font-family: Arial, Helvetica, sans-serif; fill: #1f2937; }
+  .title { font-size: 17px; font-weight: bold; }
+  .sub { font-size: 12px; fill: #4b5563; }
+  .axis { font-size: 11px; fill: #6b7280; }
+  .leg { font-size: 12px; }
+  .stat { font-size: 11px; fill: #374151; }
+</style>
+<rect x="0" y="0" width="920" height="680" fill="#ffffff"/>
+<text x="80.0" y="28" class="title">Plot Spatial Position Tracker Sepeda Kampus</text>
+<text x="80.0" y="46" class="sub">Proyeksi Lokal (meter dari titik referensi ITB Ganesha: -6.89150, 107.61070)</text>
+<rect x="80.0" y="60.0" width="590.0" height="550.0" fill="#f9fafb" stroke="#9ca3af" stroke-width="1.2"/>
+<text x="80.0" y="628.0" text-anchor="middle" class="axis">-394 m</text>
+<text x="72.0" y="64.0" text-anchor="end" class="axis">461 m</text>
+<line x1="198.0" y1="60.0" x2="198.0" y2="610.0" stroke="#e5e7eb" stroke-width="1"/>
+<line x1="80.0" y1="170.0" x2="670.0" y2="170.0" stroke="#e5e7eb" stroke-width="1"/>
+<text x="198.0" y="628.0" text-anchor="middle" class="axis">-245 m</text>
+<text x="72.0" y="174.0" text-anchor="end" class="axis">322 m</text>
+<line x1="316.0" y1="60.0" x2="316.0" y2="610.0" stroke="#e5e7eb" stroke-width="1"/>
+<line x1="80.0" y1="280.0" x2="670.0" y2="280.0" stroke="#e5e7eb" stroke-width="1"/>
+<text x="316.0" y="628.0" text-anchor="middle" class="axis">-96 m</text>
+<text x="72.0" y="284.0" text-anchor="end" class="axis">184 m</text>
+<line x1="434.0" y1="60.0" x2="434.0" y2="610.0" stroke="#e5e7eb" stroke-width="1"/>
+<line x1="80.0" y1="390.0" x2="670.0" y2="390.0" stroke="#e5e7eb" stroke-width="1"/>
+<text x="434.0" y="628.0" text-anchor="middle" class="axis">52 m</text>
+<text x="72.0" y="394.0" text-anchor="end" class="axis">45 m</text>
+<line x1="552.0" y1="60.0" x2="552.0" y2="610.0" stroke="#e5e7eb" stroke-width="1"/>
+<line x1="80.0" y1="500.0" x2="670.0" y2="500.0" stroke="#e5e7eb" stroke-width="1"/>
+<text x="552.0" y="628.0" text-anchor="middle" class="axis">201 m</text>
+<text x="72.0" y="504.0" text-anchor="end" class="axis">-94 m</text>
+<text x="670.0" y="628.0" text-anchor="middle" class="axis">350 m</text>
+<text x="72.0" y="614.0" text-anchor="end" class="axis">-233 m</text>
+<text x="375.0" y="652.0" text-anchor="middle" class="axis">Offset Timur-Barat (meter)</text>
+<text x="22" y="335.0" text-anchor="middle" class="axis" transform="rotate(-90 22 335.0)">Offset Utara-Selatan (meter)</text>
+<polygon points="370.64,553.25 213.66,556.77 196.21,412.44 187.49,240.83 209.30,139.63 357.56,113.23 518.90,135.23 553.79,262.84 562.51,403.64 549.43,526.85 492.74,549.73 427.33,553.25 " fill="#10b981" fill-opacity="0.12" stroke="#059669" stroke-width="2.2" stroke-dasharray="6,3"/>
+<circle cx="370.64" cy="553.25" r="3.5" fill="#059669"/>
+<circle cx="213.66" cy="556.77" r="3.5" fill="#059669"/>
+<circle cx="196.21" cy="412.44" r="3.5" fill="#059669"/>
+<circle cx="187.49" cy="240.83" r="3.5" fill="#059669"/>
+<circle cx="209.30" cy="139.63" r="3.5" fill="#059669"/>
+<circle cx="357.56" cy="113.23" r="3.5" fill="#059669"/>
+<circle cx="518.90" cy="135.23" r="3.5" fill="#059669"/>
+<circle cx="553.79" cy="262.84" r="3.5" fill="#059669"/>
+<circle cx="562.51" cy="403.64" r="3.5" fill="#059669"/>
+<circle cx="549.43" cy="526.85" r="3.5" fill="#059669"/>
+<circle cx="492.74" cy="549.73" r="3.5" fill="#059669"/>
+<circle cx="427.33" cy="553.25" r="3.5" fill="#059669"/>
+<polyline fill="none" stroke="#f97316" stroke-width="1.2" stroke-opacity="0.65" points="392.18,426.79 397.50,430.75 402.30,435.94 402.04,434.62 407.97,441.22 413.81,446.06 412.24,444.74 418.78,453.19 422.79,456.71 421.92,459.26 430.21,461.29 433.17,465.51 434.57,467.45 438.05,475.10 443.20,478.63 "/>
+<circle cx="392.18" cy="426.79" r="2.0" fill="#fb923c" fill-opacity="0.7"/>
+<circle cx="397.50" cy="430.75" r="2.0" fill="#fb923c" fill-opacity="0.7"/>
+<circle cx="402.30" cy="435.94" r="2.0" fill="#fb923c" fill-opacity="0.7"/>
+<circle cx="402.04" cy="434.62" r="2.0" fill="#fb923c" fill-opacity="0.7"/>
+<circle cx="407.97" cy="441.22" r="2.0" fill="#fb923c" fill-opacity="0.7"/>
+<circle cx="413.81" cy="446.06" r="2.0" fill="#fb923c" fill-opacity="0.7"/>
+<circle cx="412.24" cy="444.74" r="2.0" fill="#fb923c" fill-opacity="0.7"/>
+<circle cx="418.78" cy="453.19" r="2.0" fill="#fb923c" fill-opacity="0.7"/>
+<circle cx="422.79" cy="456.71" r="2.0" fill="#fb923c" fill-opacity="0.7"/>
+<circle cx="421.92" cy="459.26" r="2.0" fill="#fb923c" fill-opacity="0.7"/>
+<circle cx="430.21" cy="461.29" r="2.0" fill="#fb923c" fill-opacity="0.7"/>
+<circle cx="433.17" cy="465.51" r="2.0" fill="#fb923c" fill-opacity="0.7"/>
+<circle cx="434.57" cy="467.45" r="2.0" fill="#fb923c" fill-opacity="0.7"/>
+<circle cx="438.05" cy="475.10" r="2.0" fill="#fb923c" fill-opacity="0.7"/>
+<circle cx="443.20" cy="478.63" r="2.0" fill="#fb923c" fill-opacity="0.7"/>
+<polyline fill="none" stroke="#2563eb" stroke-width="2.4" points="392.18,426.79 392.97,427.41 394.36,428.37 396.02,429.69 397.85,431.19 399.16,432.60 401.77,435.15 404.91,438.05 407.62,440.43 411.02,444.30 414.33,448.00 416.86,451.43 420.87,454.42 424.54,457.77 427.59,460.67 "/>
+<circle cx="392.18" cy="426.79" r="2.3" fill="#1d4ed8"/>
+<circle cx="392.97" cy="427.41" r="2.3" fill="#1d4ed8"/>
+<circle cx="394.36" cy="428.37" r="2.3" fill="#1d4ed8"/>
+<circle cx="396.02" cy="429.69" r="2.3" fill="#1d4ed8"/>
+<circle cx="397.85" cy="431.19" r="2.3" fill="#1d4ed8"/>
+<circle cx="399.16" cy="432.60" r="2.3" fill="#1d4ed8"/>
+<circle cx="401.77" cy="435.15" r="2.3" fill="#1d4ed8"/>
+<circle cx="404.91" cy="438.05" r="2.3" fill="#1d4ed8"/>
+<circle cx="407.62" cy="440.43" r="2.3" fill="#1d4ed8"/>
+<circle cx="411.02" cy="444.30" r="2.3" fill="#1d4ed8"/>
+<circle cx="414.33" cy="448.00" r="2.3" fill="#1d4ed8"/>
+<circle cx="416.86" cy="451.43" r="2.3" fill="#1d4ed8"/>
+<circle cx="420.87" cy="454.42" r="2.3" fill="#1d4ed8"/>
+<circle cx="424.54" cy="457.77" r="2.3" fill="#1d4ed8"/>
+<circle cx="427.59" cy="460.67" r="2.3" fill="#1d4ed8"/>
+<circle cx="392.18" cy="426.79" r="5.5" fill="#16a34a" stroke="#ffffff" stroke-width="1.5"/>
+<text x="400.18" y="430.79" class="axis" font-weight="bold">START</text>
+<rect x="422.59" y="455.67" width="10" height="10" fill="#111827" stroke="#ffffff" stroke-width="1.5"/>
+<text x="435.59" y="464.67" class="axis" font-weight="bold">END</text>
+<rect x="680.0" y="60.0" width="218" height="550.0" rx="6" fill="#f9fafb" stroke="#d1d5db" stroke-width="1"/>
+<text x="688.0" y="78.0" class="leg" font-weight="bold">Legenda</text>
+<line x1="688.0" y1="96.0" x2="710.0" y2="96.0" stroke="#059669" stroke-width="2.2" stroke-dasharray="5,2"/>
+<text x="716.0" y="100.0" class="leg">Batas Polygon</text>
+<line x1="688.0" y1="118.0" x2="710.0" y2="118.0" stroke="#f97316" stroke-width="1.5"/>
+<text x="716.0" y="122.0" class="leg">Lintasan Mentah (Raw)</text>
+<line x1="688.0" y1="140.0" x2="710.0" y2="140.0" stroke="#2563eb" stroke-width="2.4"/>
+<text x="716.0" y="144.0" class="leg">Lintasan Terfilter</text>
+<circle cx="699.0" cy="162.0" r="5" fill="#16a34a"/>
+<text x="716.0" y="166.0" class="leg">Titik Mulai (Start)</text>
+<rect x="694.5" y="179.5" width="9" height="9" fill="#111827"/>
+<text x="716.0" y="188.0" class="leg">Titik Akhir (End)</text>
+<polygon points="699.0,200.5 694.0,210.5 704.0,210.5" fill="#eab308" stroke="#854d0e" stroke-width="1"/>
+<text x="716.0" y="210.0" class="leg">Status WARNING</text>
+<circle cx="699.0" cy="228.0" r="6" fill="none" stroke="#dc2626" stroke-width="1.5"/>
+<circle cx="699.0" cy="228.0" r="3" fill="#dc2626"/>
+<text x="716.0" y="232.0" class="leg">Status EMERGENCY</text>
+<line x1="688.0" y1="252.0" x2="888.0" y2="252.0" stroke="#d1d5db"/>
+<text x="688.0" y="266.0" class="leg" font-weight="bold">Ringkasan Evaluasi</text>
+<text x="688.0" y="286.0" class="stat">Record valid: 15 / 53</text>
+<text x="688.0" y="304.0" class="stat">CEP50 Raw : 25.73 m</text>
+<text x="688.0" y="322.0" class="stat">CEP50 Filt: 18.81 m</text>
+<text x="688.0" y="340.0" class="stat">CEP95 Raw : 45.69 m</text>
+<text x="688.0" y="358.0" class="stat">CEP95 Filt: 32.88 m</text>
+<text x="688.0" y="376.0" class="stat">Warning   : 0 epoch</text>
+<text x="688.0" y="394.0" class="stat">Emergency : 0 epoch</text>
+</svg>
