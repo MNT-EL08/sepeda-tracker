@@ -1,16 +1,4 @@
-/*
- * hal_pc.c - Implementasi Hardware Abstraction Layer (hal.h) untuk PC
- *            sekaligus runner simulasi end-to-end (NMEA -> CSV).
- *
- * Kompilasi cepat (atau lewat Makefile):
- *   gcc -Wall -Wextra -std=c99 -I../Arduino/Tracker/src \
- *       hal_pc.c ../Arduino/Tracker/src/main_tracker.c \
- *       ../Arduino/Tracker/src/logger.c ../Arduino/Tracker/src/protocol.c \
- *       ../Arduino/Tracker/src/memory_monitor.c -o sim_tracker
- *
- * Contoh pemakaian:
- *   ./sim_tracker --in ../data/input/cross.nmea --out ../data/output/sim_cross.csv
- */
+// HAL versi PC dan runner simulasi NMEA -> CSV (sim_tracker)
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -40,8 +28,6 @@ static uint8_t  g_line_yield    = 0u;   /* jeda 1 siklus poll tiap akhir baris *
 static uint8_t  g_last_warn_lvl = 0u;
 static uint8_t  g_last_emer_lvl = 0u;
 static uint8_t  g_log_pin_state = 0u;
-
-/* ---- Implementasi Kontrak hal.h (semua bertipe void) ---------------- */
 
 void hal_init(void) {
     if (g_in_fp == NULL) {
@@ -127,8 +113,6 @@ void hal_free_ram(uint16_t *bytes) {
         *bytes = 0xFFFFu;
     }
 }
-
-/* ---- Helper CLI Runner PC (semua bertipe void) -------------------- */
 
 static void parse_sim_args(int argc, char **argv, SimConfig *cfg) {
     int i;

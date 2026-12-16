@@ -1,6 +1,4 @@
-/*
- * plot_export.c - Implementasi generator grafik SVG mandiri dan skrip gnuplot.
- */
+// generator grafik SVG dan skrip gnuplot di PC
 #include "plot_export.h"
 #include "geo_polygon_data.h"
 
@@ -33,8 +31,6 @@ typedef struct {
     double plot_w;
     double plot_h;
 } PlotViewport;
-
-/* ---- Helper Internal (semua bertipe void sesuai aturan tugas) ----- */
 
 static void deg_or_e6_to_e6(double val, int32_t *out_e6) {
     double scaled;
@@ -199,8 +195,6 @@ static void world_to_svg(double x,
         *sy = vp->plot_y0 + ((vp->max_y - y) * vp->scale);
     }
 }
-
-/* ---- API Publik --------------------------------------------------- */
 
 void plot_poly_init_default(PlotPolygon *poly) {
     uint8_t i;

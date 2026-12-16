@@ -1,0 +1,1083 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sepeda Tracker ITB — Live &amp; Replay Map Viewer</title>
+<style>
+  :root {
+    --bg: #0f172a;
+    --panel: #1e293b;
+    --panel2: #162032;
+    --border: #334155;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --ok: #22c55e;
+    --warn: #f59e0b;
+    --emer: #ef4444;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 18px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .title-box h1 { font-size: 16px; font-weight: 700; letter-spacing: 0.2px; }
+  .title-box p { font-size: 11px; color: var(--muted); }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; }
+  button, label.btn, select {
+    background: #273449;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  button:hover, label.btn:hover { background: #334155; border-color: #475569; }
+  button.primary { background: #0284c7; border-color: #0369a1; }
+  button.primary:hover { background: #0369a1; }
+  button.danger { background: #b91c1c; border-color: #991b1b; }
+  button.danger:hover { background: #991b1b; }
+  button:disabled { opacity: 0.45; cursor: not-allowed; }
+  input[type="file"] { display: none; }
+
+  main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 330px;
+    gap: 12px;
+    padding: 12px 16px;
+    max-width: 1600px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  @media (max-width: 960px) {
+    main { grid-template-columns: 1fr; }
+  }
+  .left-col { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+  }
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 12px;
+    background: var(--panel2);
+    border-bottom: 1px solid var(--border);
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .map-wrap { position: relative; width: 100%; height: 480px; background: #0b1220; }
+  #mapCanvas { width: 100%; height: 100%; display: block; }
+  .map-legend {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    background: rgba(15, 23, 42, 0.88);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 11px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .map-attrib {
+    position: absolute;
+    right: 10px;
+    bottom: 10px;
+    background: rgba(15, 23, 42, 0.78);
+    border-radius: 4px;
+    padding: 3px 7px;
+    font-size: 10px;
+    color: #cbd5e1;
+  }
+  .leg-item { display: flex; align-items: center; gap: 5px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; }
+  .line-sw { width: 14px; height: 3px; display: inline-block; border-radius: 2px; }
+
+  .chart-wrap { width: 100%; height: 155px; background: #0b1220; }
+  #chartCanvas { width: 100%; height: 100%; display: block; }
+
+  .replay-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--panel2);
+    border-top: 1px solid var(--border);
+    font-size: 12px;
+  }
+  .replay-bar input[type="range"] { flex: 1; accent-color: var(--accent); }
+
+  .right-col { display: flex; flex-direction: column; gap: 12px; }
+  .status-banner {
+    padding: 14px;
+    text-align: center;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: var(--panel);
+  }
+  .state-pill {
+    display: inline-block;
+    padding: 5px 12px;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.4px;
+    background: #334155;
+    color: #f8fafc;
+  }
+  .state-0, .state-1 { background: #475569; }
+  .state-2 { background: #15803d; }
+  .state-3 { background: #0369a1; }
+  .state-4 { background: #b45309; }
+  .state-5 { background: #b91c1c; }
+
+  .leds {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    margin-top: 12px;
+  }
+  .led-box {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 6px;
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--muted);
+  }
+  .led {
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: #334155;
+    border: 2px solid #475569;
+    transition: all 0.15s;
+  }
+  .led.warn-on {
+    background: #f59e0b;
+    border-color: #fde68a;
+    box-shadow: 0 0 16px #f59e0b;
+  }
+  .led.emer-on {
+    background: #ef4444;
+    border-color: #fecaca;
+    box-shadow: 0 0 18px #ef4444;
+  }
+
+  .metrics {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    padding: 10px;
+  }
+  .m-item {
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    padding: 8px 10px;
+  }
+  .m-label { font-size: 10px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; }
+  .m-val { font-size: 15px; font-weight: 700; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .m-sub { font-size: 10px; color: var(--muted); margin-top: 2px; }
+
+  .log-box {
+    height: 170px;
+    overflow-y: auto;
+    padding: 8px 10px;
+    font-family: Consolas, "Courier New", monospace;
+    font-size: 11px;
+    line-height: 1.45;
+    background: #0b1220;
+    color: #cbd5e1;
+  }
+  .log-warn { color: #fbbf24; }
+  .log-emer { color: #f87171; font-weight: 600; }
+  .log-meta { color: #38bdf8; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="title-box">
+    <h1>Position Tracker Sepeda Kampus ITB — Live &amp; Replay Map Viewer</h1>
+    <p>EL2008 Kelompok 2 | Poligon Ganesha 12 Titik (Terkalibrasi GPS Lapangan) | 115200 baud</p>
+  </div>
+  <div class="controls">
+    <button id="btnConnect" class="primary">Connect Arduino (USB)</button>
+    <button id="btnDisconnect" class="danger" disabled>Disconnect</button>
+    <label class="btn" for="fileCsv">Load CSV Replay</label>
+    <input type="file" id="fileCsv" accept=".csv,.txt">
+    <select id="basemapMode" title="Pilih peta latar belakang">
+      <option value="carto" selected>Peta Jalan ITB (CARTO/OSM)</option>
+      <option value="sat">Peta Satelit ITB (Esri)</option>
+      <option value="esri_street">Peta Jalan Alternatif (Esri)</option>
+      <option value="grid">Grid Offline (Tanpa Peta)</option>
+    </select>
+    <select id="viewMode" title="Mode zoom peta">
+      <option value="auto">Auto Zoom (Tracker + Batas)</option>
+      <option value="campus">Seluruh Kampus Ganesha</option>
+      <option value="tight">Zoom Dekat Tracker (50 m)</option>
+    </select>
+    <button id="btnClear">Reset</button>
+    <button id="btnSaveCsv">Save CSV</button>
+  </div>
+</header>
+
+<main>
+  <div class="left-col">
+    <div class="card">
+      <div class="card-head">
+        <span>PETA KAMPUS ITB GANESHA &amp; GEOFENCE REAL-TIME</span>
+        <span id="connStatus">Mode: Siap (Hubungkan USB atau Load CSV)</span>
+      </div>
+      <div class="map-wrap">
+        <canvas id="mapCanvas"></canvas>
+        <div class="map-legend">
+          <span class="leg-item"><span class="line-sw" style="background:#0284c7"></span>Batas Ganesha</span>
+          <span class="leg-item"><span class="dot" style="background:#e2e8f0;border:1px solid #475569"></span>Raw GPS</span>
+          <span class="leg-item"><span class="line-sw" style="background:#16a34a"></span>Filtered (Median+EMA)</span>
+          <span class="leg-item"><span class="dot" style="background:#f59e0b"></span>Warning</span>
+          <span class="leg-item"><span class="dot" style="background:#ef4444"></span>Emergency</span>
+        </div>
+        <div class="map-attrib" id="mapAttrib">Peta: © OpenStreetMap &amp; © CARTO</div>
+      </div>
+      <div class="replay-bar" id="replayBar">
+        <button id="btnPlay" disabled>Play</button>
+        <button id="btnStep" disabled>+1s</button>
+        <select id="playSpeed">
+          <option value="1000">1x</option>
+          <option value="500">2x</option>
+          <option value="200" selected>5x</option>
+          <option value="100">10x</option>
+        </select>
+        <input type="range" id="seekBar" min="0" max="0" value="0" disabled>
+        <span id="replayCounter">0 / 0</span>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <span>TIME-SERIES JARAK KE BATAS (dist_edge, meter) — Garis Merah = 0 m, Kuning = 8 m</span>
+        <span id="chartInfo">Epoch: 0</span>
+      </div>
+      <div class="chart-wrap">
+        <canvas id="chartCanvas"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <div class="right-col">
+    <div class="status-banner">
+      <div style="font-size:11px;color:var(--muted);margin-bottom:6px;">STATUS GEOFENCE SAAT INI</div>
+      <div id="statePill" class="state-pill state-0">TS_INIT (0)</div>
+      <div class="leds">
+        <div class="led-box">
+          <div id="ledWarn" class="led"></div>
+          <span>WARNING (D8)</span>
+        </div>
+        <div class="led-box">
+          <div id="ledEmer" class="led"></div>
+          <span>EMERGENCY (D7)</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><span>TELEMETRI REAL-TIME</span><span id="memBadge">RAM: -</span></div>
+      <div class="metrics">
+        <div class="m-item">
+          <div class="m-label">Waktu (t)</div>
+          <div class="m-val" id="mTime">-</div>
+          <div class="m-sub" id="mFix">Fix: -</div>
+        </div>
+        <div class="m-item">
+          <div class="m-label">Jarak ke Batas</div>
+          <div class="m-val" id="mDist">-</div>
+          <div class="m-sub">+ dalam | - luar</div>
+        </div>
+        <div class="m-item">
+          <div class="m-label">Satelit / HDOP</div>
+          <div class="m-val" id="mSat">-</div>
+          <div class="m-sub" id="mHdop">HDOP: -</div>
+        </div>
+        <div class="m-item">
+          <div class="m-label">Total Alert</div>
+          <div class="m-val" id="mAlerts">0 W / 0 E</div>
+          <div class="m-sub" id="mRecords">Valid: 0 | Rusak: 0</div>
+        </div>
+        <div class="m-item" style="grid-column: span 2;">
+          <div class="m-label">Koordinat Terfilter vs Mentah</div>
+          <div class="m-val" style="font-size:12px;" id="mCoordFilt">Filt: -</div>
+          <div class="m-sub" id="mCoordRaw">Raw : -</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="flex:1;display:flex;flex-direction:column;">
+      <div class="card-head"><span>LOG SERIAL / CSV TERBARU</span><span id="logCount">0 baris</span></div>
+      <div class="log-box" id="logBox"></div>
+    </div>
+  </div>
+</main>
+
+<script>
+// 12 titik poligon batas Kampus Ganesha ITB (sinkron dengan Arduino/Tracker/src/geo_polygon_data.h)
+const POLY_E6 = [
+  [-6892950, 107610450], // 0. Gerbang Utama Selatan (kalibrasi GPS lapangan)
+  [-6892990, 107608650], // 1. Sudut Barat Daya
+  [-6891350, 107608450], // 2. Gerbang Barat / Sipil
+  [-6889400, 107608350], // 3. Sisi Barat Utara
+  [-6888250, 107608600], // 4. Sudut Barat Laut
+  [-6887950, 107610300], // 5. Batas Utara Tengah
+  [-6888200, 107612150], // 6. Sudut Timur Laut
+  [-6889650, 107612550], // 7. Sisi Timur Utara
+  [-6891250, 107612650], // 8. Sisi Timur Tengah
+  [-6892650, 107612500], // 9. Sudut Tenggara
+  [-6892910, 107611850], // 10. Batas Selatan Timur
+  [-6892950, 107611100]  // 11. Batas Selatan Tengah
+];
+const POLY_DEG = POLY_E6.map(p => ({ lat: p[0] / 1e6, lon: p[1] / 1e6 }));
+
+const STATE_NAMES = [
+  "TS_INIT (0)",
+  "TS_NO_FIX (1)",
+  "TS_TRACKING_INSIDE (2)",
+  "TS_NEAR_BOUNDARY (3)",
+  "TS_OUTSIDE_PENDING (4)",
+  "TS_OUTSIDE_CONFIRMED (5)"
+];
+
+// Proyeksi Web Mercator (presisi sub-meter terhadap tile OpenStreetMap & Esri Satelit)
+function latLonToNorm(lat, lon) {
+  const x = (lon + 180.0) / 360.0;
+  const sinLat = Math.sin(lat * Math.PI / 180.0);
+  const y = 0.5 - Math.log((1.0 + sinLat) / (1.0 - sinLat)) / (4.0 * Math.PI);
+  return { x, y };
+}
+
+function latLonToWorldPx(lat, lon, zoom) {
+  const n = latLonToNorm(lat, lon);
+  const scale = 256.0 * Math.pow(2.0, zoom);
+  return { x: n.x * scale, y: n.y * scale };
+}
+
+// Cache tile gambar agar halus tanpa kedip
+const tileCache = new Map();
+function getTileImage(provider, z, x, y) {
+  const key = `${provider}/${z}/${x}/${y}`;
+  if (tileCache.has(key)) return tileCache.get(key);
+
+  let url = "";
+  const sub = ["a", "b", "c", "d"][(x + y) & 3];
+  if (provider === "carto") {
+    url = `https://${sub}.basemaps.cartocdn.com/rastertiles/voyager/${z}/${x}/${y}.png`;
+  } else if (provider === "sat") {
+    url = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/${z}/${y}/${x}`;
+  } else if (provider === "esri_street") {
+    url = `https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/${z}/${y}/${x}`;
+  }
+  const entry = { img: new Image(), loaded: false, failed: false };
+  entry.img.onload = () => { entry.loaded = true; drawMap(); };
+  entry.img.onerror = () => { entry.failed = true; };
+  entry.img.src = url;
+  tileCache.set(key, entry);
+  return entry;
+}
+
+// State aplikasi
+let records = [];
+let rawLines = [];
+let corruptCount = 0;
+let warnCount = 0;
+let emerCount = 0;
+let memFree = null;
+
+// State Replay
+let replayQueue = [];
+let replayIdx = 0;
+let replayTimer = null;
+
+// State Web Serial
+let serialPort = null;
+let serialReader = null;
+let serialKeepReading = false;
+
+// DOM refs
+const mapCanvas = document.getElementById("mapCanvas");
+const mapCtx = mapCanvas.getContext("2d");
+const chartCanvas = document.getElementById("chartCanvas");
+const chartCtx = chartCanvas.getContext("2d");
+const logBox = document.getElementById("logBox");
+
+function resizeCanvases() {
+  const dpr = window.devicePixelRatio || 1;
+  [mapCanvas, chartCanvas].forEach(c => {
+    const r = c.parentElement.getBoundingClientRect();
+    c.width = Math.max(300, Math.floor(r.width * dpr));
+    c.height = Math.max(120, Math.floor(r.height * dpr));
+  });
+  drawAll();
+}
+window.addEventListener("resize", resizeCanvases);
+
+function parseCsvLine(line) {
+  const s = line.trim();
+  if (!s) return { kind: "empty" };
+  if (s.startsWith("#")) return { kind: "meta", text: s };
+  if (s.startsWith("t,")) return { kind: "header", text: s };
+
+  const parts = s.split(",");
+  if (parts.length !== 12) return { kind: "corrupt", text: s };
+  const nums = parts.map(v => Number(v.trim()));
+  if (nums.some(n => !Number.isFinite(n))) return { kind: "corrupt", text: s };
+
+  return {
+    kind: "record",
+    rawText: s,
+    t: nums[0],
+    latRaw: nums[1],
+    lonRaw: nums[2],
+    latFilt: nums[3],
+    lonFilt: nums[4],
+    fix: nums[5],
+    sats: nums[6],
+    hdop: nums[7],
+    state: nums[8],
+    dist: nums[9],
+    warn: nums[10],
+    emer: nums[11]
+  };
+}
+
+function appendLog(text, cls) {
+  const div = document.createElement("div");
+  div.textContent = text;
+  if (cls) div.className = cls;
+  logBox.appendChild(div);
+  while (logBox.childNodes.length > 180) {
+    logBox.removeChild(logBox.firstChild);
+  }
+  logBox.scrollTop = logBox.scrollHeight;
+  document.getElementById("logCount").textContent = `${rawLines.length} baris`;
+}
+
+function ingestParsed(item, recordRaw = true) {
+  if (item.kind === "empty") return;
+  if (item.kind === "header") {
+    if (recordRaw && rawLines.length === 0) rawLines.push(item.text);
+    return;
+  }
+  if (item.kind === "meta") {
+    if (recordRaw) rawLines.push(item.text);
+    const m = item.text.match(/^#MEM_(?:INIT|LOW),(\d+)/);
+    if (m) {
+      memFree = Number(m[1]);
+      document.getElementById("memBadge").textContent = `Free SRAM: ${memFree} B`;
+    }
+    appendLog(item.text, "log-meta");
+    return;
+  }
+  if (item.kind === "corrupt") {
+    corruptCount++;
+    appendLog(`[SKIP RUSAK] ${item.text}`, "log-warn");
+    updateStatsText();
+    return;
+  }
+
+  if (recordRaw) {
+    if (rawLines.length === 0) {
+      rawLines.push("t,lat_raw,lon_raw,lat_filt,lon_filt,fix,sats,hdop,state,dist_edge,warning,emergency");
+    }
+    rawLines.push(item.rawText);
+  }
+  records.push(item);
+  if (item.warn) warnCount++;
+  if (item.emer) emerCount++;
+
+  const cls = item.emer ? "log-emer" : (item.warn ? "log-warn" : "");
+  appendLog(item.rawText, cls);
+  updateTelemetry(item);
+  drawAll();
+}
+
+function updateStatsText() {
+  document.getElementById("mAlerts").textContent = `${warnCount} W / ${emerCount} E`;
+  document.getElementById("mRecords").textContent = `Valid: ${records.length} | Rusak: ${corruptCount}`;
+  document.getElementById("chartInfo").textContent = `Epoch: ${records.length}`;
+}
+
+function updateTelemetry(r) {
+  const st = Math.max(0, Math.min(5, r.state | 0));
+  const pill = document.getElementById("statePill");
+  pill.textContent = STATE_NAMES[st] || `STATE (${st})`;
+  pill.className = `state-pill state-${st}`;
+
+  document.getElementById("ledWarn").className = "led" + (r.warn ? " warn-on" : "");
+  document.getElementById("ledEmer").className = "led" + (r.emer ? " emer-on" : "");
+
+  document.getElementById("mTime").textContent = `${r.t} s`;
+  document.getElementById("mFix").textContent = `Fix: ${r.fix > 0 ? "VALID (" + r.fix + ")" : "NO-FIX (0)"}`;
+  document.getElementById("mDist").textContent = `${r.dist >= 0 ? "+" : ""}${r.dist} m`;
+  document.getElementById("mDist").style.color = r.dist < 0 ? "#f87171" : (r.dist <= 8 ? "#fbbf24" : "#4ade80");
+  document.getElementById("mSat").textContent = `${r.sats} sat`;
+  document.getElementById("mHdop").textContent = `HDOP: ${(r.hdop / 10).toFixed(1)}`;
+  document.getElementById("mCoordFilt").textContent =
+    r.latFilt !== 0 ? `Filt: ${(r.latFilt / 1e6).toFixed(6)}, ${(r.lonFilt / 1e6).toFixed(6)}` : "Filt: (belum valid)";
+  document.getElementById("mCoordRaw").textContent =
+    r.latRaw !== 0 ? `Raw : ${(r.latRaw / 1e6).toFixed(6)}, ${(r.lonRaw / 1e6).toFixed(6)}` : "Raw : (no-fix)";
+
+  updateStatsText();
+}
+
+function resetDisplay(keepReplay = false) {
+  stopReplay();
+  records = [];
+  rawLines = [];
+  corruptCount = 0;
+  warnCount = 0;
+  emerCount = 0;
+  logBox.innerHTML = "";
+  if (!keepReplay) {
+    replayQueue = [];
+    replayIdx = 0;
+    document.getElementById("btnPlay").disabled = true;
+    document.getElementById("btnStep").disabled = true;
+    document.getElementById("seekBar").disabled = true;
+    document.getElementById("seekBar").max = 0;
+    document.getElementById("seekBar").value = 0;
+    document.getElementById("replayCounter").textContent = "0 / 0";
+  }
+  document.getElementById("statePill").textContent = "TS_INIT (0)";
+  document.getElementById("statePill").className = "state-pill state-0";
+  document.getElementById("ledWarn").className = "led";
+  document.getElementById("ledEmer").className = "led";
+  document.getElementById("mTime").textContent = "-";
+  document.getElementById("mDist").textContent = "-";
+  document.getElementById("mSat").textContent = "-";
+  document.getElementById("mCoordFilt").textContent = "Filt: -";
+  document.getElementById("mCoordRaw").textContent = "Raw : -";
+  updateStatsText();
+  drawAll();
+}
+
+// ---- Drawing: Real ITB Ganesha Map + Geofence + Trajectory ----
+function drawMap() {
+  const ctx = mapCtx;
+  const W = mapCanvas.width;
+  const H = mapCanvas.height;
+  const dpr = window.devicePixelRatio || 1;
+  ctx.clearRect(0, 0, W, H);
+
+  const basemap = document.getElementById("basemapMode").value;
+  const viewMode = document.getElementById("viewMode").value;
+
+  const attribEl = document.getElementById("mapAttrib");
+  if (basemap === "carto") attribEl.textContent = "Peta: © OpenStreetMap & © CARTO";
+  else if (basemap === "sat") attribEl.textContent = "Citra Satelit: Esri, Maxar, Earthstar Geographics";
+  else if (basemap === "esri_street") attribEl.textContent = "Peta Jalan: Esri World Street Map";
+  else attribEl.textContent = "Mode Grid Offline (Web Mercator)";
+
+  const validFilt = records.filter(r => r.latFilt !== 0 || r.lonFilt !== 0);
+  const lastValid = validFilt.length > 0 ? validFilt[validFilt.length - 1] : null;
+
+  // Tentukan bounding box geografis (lat/lon derajat)
+  let minLat = Infinity, maxLat = -Infinity, minLon = Infinity, maxLon = -Infinity;
+  const addLL = (lat, lon) => {
+    if (lat < minLat) minLat = lat;
+    if (lat > maxLat) maxLat = lat;
+    if (lon < minLon) minLon = lon;
+    if (lon > maxLon) maxLon = lon;
+  };
+
+  if (viewMode === "tight" && lastValid) {
+    const cLat = lastValid.latFilt / 1e6;
+    const cLon = lastValid.lonFilt / 1e6;
+    const dDeg = 0.00028; // ~30 m radius
+    minLat = cLat - dDeg; maxLat = cLat + dDeg;
+    minLon = cLon - dDeg; maxLon = cLon + dDeg;
+  } else if (viewMode === "auto" && validFilt.length > 0) {
+    validFilt.forEach(r => {
+      addLL(r.latFilt / 1e6, r.lonFilt / 1e6);
+      if (r.latRaw !== 0 || r.lonRaw !== 0) addLL(r.latRaw / 1e6, r.lonRaw / 1e6);
+    });
+    const padLat = Math.max(0.00022, (maxLat - minLat) * 0.35);
+    const padLon = Math.max(0.00026, (maxLon - minLon) * 0.35);
+    minLat -= padLat; maxLat += padLat; minLon -= padLon; maxLon += padLon;
+  } else {
+    POLY_DEG.forEach(p => addLL(p.lat, p.lon));
+    validFilt.forEach(r => addLL(r.latFilt / 1e6, r.lonFilt / 1e6));
+    minLat -= 0.00035; maxLat += 0.00035; minLon -= 0.00040; maxLon += 0.00040;
+  }
+
+  // Hitung zoom Web Mercator optimal agar pas ke ukuran kanvas
+  const nTL = latLonToNorm(maxLat, minLon);
+  const nBR = latLonToNorm(minLat, maxLon);
+  const spanX = Math.max(1e-7, nBR.x - nTL.x);
+  const spanY = Math.max(1e-7, nBR.y - nTL.y);
+  const cssW = W / dpr;
+  const cssH = H / dpr;
+  const zoomX = Math.log2((cssW * 0.88) / (256.0 * spanX));
+  const zoomY = Math.log2((cssH * 0.88) / (256.0 * spanY));
+  const zoom = Math.max(15.0, Math.min(19.6, Math.min(zoomX, zoomY)));
+
+  const cLat = (minLat + maxLat) * 0.5;
+  const cLon = (minLon + maxLon) * 0.5;
+  const centerWorld = latLonToWorldPx(cLat, cLon, zoom);
+
+  const toScreen = (lat, lon) => {
+    const wp = latLonToWorldPx(lat, lon, zoom);
+    return {
+      sx: W * 0.5 + (wp.x - centerWorld.x) * dpr,
+      sy: H * 0.5 + (wp.y - centerWorld.y) * dpr
+    };
+  };
+
+  // 1. Gambar Background (Peta Tile Asli atau Grid Offline)
+  ctx.fillStyle = "#0b1220";
+  ctx.fillRect(0, 0, W, H);
+
+  if (basemap === "carto" || basemap === "sat" || basemap === "esri_street") {
+    const maxTileZ = (basemap === "carto") ? 19 : 18;
+    const tileZ = Math.min(maxTileZ, Math.max(15, Math.round(zoom)));
+    const tileScale = Math.pow(2.0, zoom - tileZ);
+    const tilePxScreen = 256.0 * tileScale * dpr;
+
+    const cAtTileZ = latLonToWorldPx(cLat, cLon, tileZ);
+    const halfCssW = (cssW * 0.5) / tileScale;
+    const halfCssH = (cssH * 0.5) / tileScale;
+
+    const txMin = Math.floor((cAtTileZ.x - halfCssW) / 256.0) - 1;
+    const txMax = Math.floor((cAtTileZ.x + halfCssW) / 256.0) + 1;
+    const tyMin = Math.floor((cAtTileZ.y - halfCssH) / 256.0) - 1;
+    const tyMax = Math.floor((cAtTileZ.y + halfCssH) / 256.0) + 1;
+    const maxIdx = Math.pow(2, tileZ);
+
+    for (let tx = txMin; tx <= txMax; tx++) {
+      if (tx < 0 || tx >= maxIdx) continue;
+      for (let ty = tyMin; ty <= tyMax; ty++) {
+        if (ty < 0 || ty >= maxIdx) continue;
+        const entry = getTileImage(basemap, tileZ, tx, ty);
+        const dx = W * 0.5 + (tx * 256.0 - cAtTileZ.x) * tileScale * dpr;
+        const dy = H * 0.5 + (ty * 256.0 - cAtTileZ.y) * tileScale * dpr;
+        if (entry.loaded) {
+          ctx.drawImage(entry.img, dx, dy, tilePxScreen + 0.6, tilePxScreen + 0.6);
+        }
+      }
+    }
+    // Sedikit redupkan tile agar garis geofence & titik GPS kontras jelas
+    ctx.fillStyle = (basemap === "sat") ? "rgba(15, 23, 42, 0.20)" : "rgba(15, 23, 42, 0.10)";
+    ctx.fillRect(0, 0, W, H);
+  } else {
+    // Grid offline halus (jarak ~25m / 50m)
+    ctx.strokeStyle = "#1e293b";
+    ctx.lineWidth = 1 * dpr;
+    const stepPx = 60 * dpr;
+    for (let x = 0; x < W; x += stepPx) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke();
+    }
+    for (let y = 0; y < H; y += stepPx) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
+    }
+  }
+
+  // 2. Gambar Poligon Batas Kampus Ganesha (12 titik terkalibrasi)
+  const isLightMap = (basemap === "carto" || basemap === "esri_street");
+  ctx.beginPath();
+  POLY_DEG.forEach((p, idx) => {
+    const s = toScreen(p.lat, p.lon);
+    if (idx === 0) ctx.moveTo(s.sx, s.sy);
+    else ctx.lineTo(s.sx, s.sy);
+  });
+  ctx.closePath();
+  ctx.fillStyle = isLightMap ? "rgba(2, 132, 199, 0.12)" : "rgba(56, 189, 248, 0.16)";
+  ctx.fill();
+
+  // Outline kontras putih + garis biru batas geofence
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+  ctx.lineWidth = 4.2 * dpr;
+  ctx.stroke();
+  ctx.strokeStyle = isLightMap ? "#0284c7" : "#38bdf8";
+  ctx.lineWidth = 2.4 * dpr;
+  ctx.stroke();
+
+  // Label Gerbang Utama Selatan
+  const gatePt = toScreen(POLY_DEG[0].lat, POLY_DEG[0].lon);
+  ctx.font = `bold ${11 * dpr}px sans-serif`;
+  const lbl = "Batas Selatan (Gerbang Utama)";
+  const tw = ctx.measureText(lbl).width;
+  ctx.fillStyle = "rgba(15, 23, 42, 0.82)";
+  ctx.fillRect(gatePt.sx + 6 * dpr, gatePt.sy + 5 * dpr, tw + 10 * dpr, 18 * dpr);
+  ctx.fillStyle = "#38bdf8";
+  ctx.fillText(lbl, gatePt.sx + 11 * dpr, gatePt.sy + 18 * dpr);
+
+  // 3. Gambar Titik Raw GPS
+  records.forEach(r => {
+    if (r.latRaw === 0 && r.lonRaw === 0) return;
+    const s = toScreen(r.latRaw / 1e6, r.lonRaw / 1e6);
+    ctx.beginPath();
+    ctx.arc(s.sx, s.sy, 2.7 * dpr, 0, Math.PI * 2);
+    ctx.fillStyle = isLightMap ? "rgba(51, 65, 85, 0.72)" : "rgba(226, 232, 240, 0.75)";
+    ctx.fill();
+  });
+
+  // 4. Gambar Lintasan Terfilter (Median-5 + EMA)
+  if (validFilt.length > 1) {
+    ctx.beginPath();
+    validFilt.forEach((r, idx) => {
+      const s = toScreen(r.latFilt / 1e6, r.lonFilt / 1e6);
+      if (idx === 0) ctx.moveTo(s.sx, s.sy);
+      else ctx.lineTo(s.sx, s.sy);
+    });
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+    ctx.lineWidth = 4.0 * dpr;
+    ctx.stroke();
+    ctx.strokeStyle = "#16a34a";
+    ctx.lineWidth = 2.4 * dpr;
+    ctx.stroke();
+  }
+
+  // 5. Penanda Titik Warning & Emergency
+  validFilt.forEach(r => {
+    if (!r.warn && !r.emer) return;
+    const s = toScreen(r.latFilt / 1e6, r.lonFilt / 1e6);
+    ctx.beginPath();
+    ctx.arc(s.sx, s.sy, (r.emer ? 4.8 : 3.9) * dpr, 0, Math.PI * 2);
+    ctx.fillStyle = r.emer ? "#ef4444" : "#f59e0b";
+    ctx.fill();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 1.1 * dpr;
+    ctx.stroke();
+  });
+
+  // 6. Posisi Tracker Terkini
+  if (lastValid) {
+    const s = toScreen(lastValid.latFilt / 1e6, lastValid.lonFilt / 1e6);
+    const col = lastValid.emer ? "#ef4444" : (lastValid.warn ? "#f59e0b" : "#22c55e");
+    ctx.beginPath();
+    ctx.arc(s.sx, s.sy, 12 * dpr, 0, Math.PI * 2);
+    ctx.fillStyle = col + "44";
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(s.sx, s.sy, 5.8 * dpr, 0, Math.PI * 2);
+    ctx.fillStyle = col;
+    ctx.fill();
+    ctx.strokeStyle = "#ffffff";
+    ctx.lineWidth = 2.0 * dpr;
+    ctx.stroke();
+  }
+
+  // 7. Skala Bar Meter Akurat di Pojok Kanan Atas
+  const mPerCssPx = 156543.03392 * Math.cos(cLat * Math.PI / 180.0) / Math.pow(2.0, zoom);
+  const niceSteps = [5, 10, 20, 25, 50, 100, 200];
+  let chosenM = 50;
+  for (const cand of niceSteps) {
+    const px = cand / mPerCssPx;
+    if (px >= 55 && px <= 150) { chosenM = cand; break; }
+  }
+  const barPx = (chosenM / mPerCssPx) * dpr;
+  const bx = W - 18 * dpr - barPx;
+  const by = 24 * dpr;
+  ctx.fillStyle = "rgba(15, 23, 42, 0.78)";
+  ctx.fillRect(bx - 8 * dpr, by - 16 * dpr, barPx + 16 * dpr, 24 * dpr);
+  ctx.strokeStyle = "#f8fafc";
+  ctx.lineWidth = 2 * dpr;
+  ctx.beginPath();
+  ctx.moveTo(bx, by); ctx.lineTo(bx + barPx, by);
+  ctx.moveTo(bx, by - 4 * dpr); ctx.lineTo(bx, by + 3 * dpr);
+  ctx.moveTo(bx + barPx, by - 4 * dpr); ctx.lineTo(bx + barPx, by + 3 * dpr);
+  ctx.stroke();
+  ctx.fillStyle = "#f8fafc";
+  ctx.font = `bold ${10 * dpr}px sans-serif`;
+  ctx.fillText(`${chosenM} m`, bx + barPx * 0.5 - 12 * dpr, by - 5 * dpr);
+}
+
+// ---- Drawing: Time-Series dist_edge ----
+function drawChart() {
+  const ctx = chartCtx;
+  const W = chartCanvas.width;
+  const H = chartCanvas.height;
+  const dpr = window.devicePixelRatio || 1;
+  ctx.clearRect(0, 0, W, H);
+
+  const padL = 42 * dpr, padR = 14 * dpr, padT = 14 * dpr, padB = 22 * dpr;
+  const pw = W - padL - padR;
+  const ph = H - padT - padB;
+
+  if (records.length === 0) {
+    ctx.fillStyle = "#64748b";
+    ctx.font = `${12 * dpr}px sans-serif`;
+    ctx.fillText("Belum ada data — hubungkan Arduino atau muat file CSV untuk melihat grafik dist_edge.", padL, H * 0.5);
+    return;
+  }
+
+  const slice = records.slice(-240);
+  let minD = -6, maxD = 12;
+  slice.forEach(r => {
+    if (r.dist < minD) minD = r.dist;
+    if (r.dist > maxD) maxD = r.dist;
+  });
+  minD = Math.floor(minD - 2);
+  maxD = Math.ceil(maxD + 2);
+
+  const xOf = (i) => padL + (slice.length > 1 ? (i / (slice.length - 1)) * pw : pw * 0.5);
+  const yOf = (d) => padT + ((maxD - d) / Math.max(1, maxD - minD)) * ph;
+
+  for (let i = 0; i < slice.length; i++) {
+    const r = slice[i];
+    if (!r.warn && !r.emer) continue;
+    const x0 = xOf(i);
+    const x1 = (i + 1 < slice.length) ? xOf(i + 1) : x0 + 2 * dpr;
+    ctx.fillStyle = r.emer ? "rgba(239, 68, 68, 0.22)" : "rgba(245, 158, 11, 0.18)";
+    ctx.fillRect(x0, padT, Math.max(2 * dpr, x1 - x0), ph);
+  }
+
+  const y0 = yOf(0);
+  ctx.strokeStyle = "rgba(239, 68, 68, 0.75)";
+  ctx.setLineDash([5 * dpr, 4 * dpr]);
+  ctx.lineWidth = 1.3 * dpr;
+  ctx.beginPath(); ctx.moveTo(padL, y0); ctx.lineTo(W - padR, y0); ctx.stroke();
+
+  if (8 >= minD && 8 <= maxD) {
+    const y8 = yOf(8);
+    ctx.strokeStyle = "rgba(245, 158, 11, 0.65)";
+    ctx.beginPath(); ctx.moveTo(padL, y8); ctx.lineTo(W - padR, y8); ctx.stroke();
+  }
+  ctx.setLineDash([]);
+
+  ctx.fillStyle = "#94a3b8";
+  ctx.font = `${10 * dpr}px sans-serif`;
+  [minD, 0, maxD].forEach(v => {
+    const y = yOf(v);
+    ctx.fillText(`${v}m`, 6 * dpr, y + 3 * dpr);
+  });
+
+  ctx.strokeStyle = "#38bdf8";
+  ctx.lineWidth = 2 * dpr;
+  ctx.beginPath();
+  slice.forEach((r, i) => {
+    const x = xOf(i), y = yOf(r.dist);
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  ctx.fillStyle = "#64748b";
+  ctx.fillText(`t=${slice[0].t}s`, padL, H - 5 * dpr);
+  const lastT = `t=${slice[slice.length - 1].t}s`;
+  ctx.fillText(lastT, W - padR - 55 * dpr, H - 5 * dpr);
+}
+
+function drawAll() {
+  drawMap();
+  drawChart();
+}
+
+// ---- Web Serial (Live Arduino) ----
+async function connectSerial() {
+  if (!("serial" in navigator)) {
+    alert("Browser ini tidak mendukung Web Serial API. Gunakan Google Chrome atau Microsoft Edge di PC.");
+    return;
+  }
+  try {
+    serialPort = await navigator.serial.requestPort();
+    await serialPort.open({ baudRate: 115200 });
+    serialKeepReading = true;
+    stopReplay();
+    document.getElementById("btnConnect").disabled = true;
+    document.getElementById("btnDisconnect").disabled = false;
+    document.getElementById("connStatus").textContent = "LIVE: Terhubung ke Arduino (115200 baud)";
+
+    const decoder = new TextDecoderStream();
+    const closed = serialPort.readable.pipeTo(decoder.writable);
+    serialReader = decoder.readable.getReader();
+
+    let buf = "";
+    while (serialKeepReading) {
+      const { value, done } = await serialReader.read();
+      if (done) break;
+      buf += value;
+      const lines = buf.split(/\r?\n/);
+      buf = lines.pop();
+      for (const l of lines) {
+        ingestParsed(parseCsvLine(l), true);
+      }
+    }
+    serialReader.releaseLock();
+    await closed.catch(() => {});
+  } catch (err) {
+    appendLog(`[SERIAL ERROR] ${err.message}`, "log-emer");
+    document.getElementById("connStatus").textContent = "Terputus / gagal membuka port";
+  } finally {
+    await disconnectSerial();
+  }
+}
+
+async function disconnectSerial() {
+  serialKeepReading = false;
+  try { if (serialReader) await serialReader.cancel(); } catch (_) {}
+  try { if (serialPort) await serialPort.close(); } catch (_) {}
+  serialReader = null;
+  serialPort = null;
+  document.getElementById("btnConnect").disabled = false;
+  document.getElementById("btnDisconnect").disabled = true;
+  document.getElementById("connStatus").textContent = "Mode: Terputus (Siap)";
+}
+
+// ---- CSV Replay ----
+function stopReplay() {
+  if (replayTimer) {
+    clearInterval(replayTimer);
+    replayTimer = null;
+  }
+  document.getElementById("btnPlay").textContent = "Play";
+}
+
+function stepReplay() {
+  if (replayIdx >= replayQueue.length) {
+    stopReplay();
+    return;
+  }
+  ingestParsed(replayQueue[replayIdx], false);
+  replayIdx++;
+  document.getElementById("seekBar").value = replayIdx;
+  document.getElementById("replayCounter").textContent = `${replayIdx} / ${replayQueue.length}`;
+}
+
+function seekReplay(target) {
+  stopReplay();
+  resetDisplay(true);
+  const n = Math.max(0, Math.min(replayQueue.length, target));
+  for (let i = 0; i < n; i++) {
+    const it = replayQueue[i];
+    if (it.kind === "record") {
+      records.push(it);
+      if (it.warn) warnCount++;
+      if (it.emer) emerCount++;
+    } else if (it.kind === "corrupt") {
+      corruptCount++;
+    } else if (it.kind === "meta") {
+      const m = it.text.match(/^#MEM_(?:INIT|LOW),(\d+)/);
+      if (m) {
+        memFree = Number(m[1]);
+        document.getElementById("memBadge").textContent = `Free SRAM: ${memFree} B`;
+      }
+    }
+  }
+  replayIdx = n;
+  document.getElementById("seekBar").value = n;
+  document.getElementById("replayCounter").textContent = `${n} / ${replayQueue.length}`;
+  if (records.length > 0) {
+    const last = records[records.length - 1];
+    updateTelemetry(last);
+    appendLog(last.rawText, last.emer ? "log-emer" : (last.warn ? "log-warn" : ""));
+  }
+  drawAll();
+}
+
+document.getElementById("fileCsv").addEventListener("change", async (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  await disconnectSerial();
+  resetDisplay(false);
+
+  const text = await file.text();
+  const lines = text.split(/\r?\n/);
+  rawLines = lines.filter(l => l.trim().length > 0);
+  replayQueue = lines.map(parseCsvLine).filter(x => x.kind !== "empty" && x.kind !== "header");
+  replayIdx = 0;
+
+  document.getElementById("connStatus").textContent = `REPLAY: ${file.name} (${replayQueue.length} baris)`;
+  document.getElementById("btnPlay").disabled = false;
+  document.getElementById("btnStep").disabled = false;
+  const sb = document.getElementById("seekBar");
+  sb.disabled = false;
+  sb.max = replayQueue.length;
+  sb.value = 0;
+  document.getElementById("replayCounter").textContent = `0 / ${replayQueue.length}`;
+
+  document.getElementById("btnPlay").click();
+  e.target.value = "";
+});
+
+document.getElementById("btnPlay").addEventListener("click", () => {
+  if (replayTimer) {
+    stopReplay();
+    return;
+  }
+  if (replayIdx >= replayQueue.length) {
+    seekReplay(0);
+  }
+  const ms = Number(document.getElementById("playSpeed").value);
+  document.getElementById("btnPlay").textContent = "Pause";
+  replayTimer = setInterval(stepReplay, ms);
+});
+
+document.getElementById("playSpeed").addEventListener("change", () => {
+  if (replayTimer) {
+    stopReplay();
+    document.getElementById("btnPlay").click();
+  }
+});
+
+document.getElementById("btnStep").addEventListener("click", () => {
+  stopReplay();
+  stepReplay();
+});
+
+document.getElementById("seekBar").addEventListener("input", (e) => {
+  seekReplay(Number(e.target.value));
+});
+
+document.getElementById("btnConnect").addEventListener("click", connectSerial);
+document.getElementById("btnDisconnect").addEventListener("click", disconnectSerial);
+document.getElementById("btnClear").addEventListener("click", () => resetDisplay(false));
+document.getElementById("viewMode").addEventListener("change", drawAll);
+document.getElementById("basemapMode").addEventListener("change", drawAll);
+
+document.getElementById("btnSaveCsv").addEventListener("click", () => {
+  if (rawLines.length === 0) {
+    alert("Belum ada data untuk disimpan.");
+    return;
+  }
+  const blob = new Blob([rawLines.join("\n") + "\n"], { type: "text/csv" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `tracker_log_${Date.now()}.csv`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+
+resizeCanvases();
+</script>
+</body>
+</html>

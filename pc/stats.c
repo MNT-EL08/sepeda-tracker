@@ -1,6 +1,4 @@
-/*
- * stats.c - Implementasi perhitungan statistik evaluasi log di sisi PC.
- */
+// hitung statistik evaluasi log CSV di PC
 #include "stats.h"
 #include "config.h"
 
@@ -9,9 +7,7 @@
 #include <string.h>
 #include <math.h>
 
-/* ---- Helper Internal (semua bertipe void sesuai aturan tugas) ----- */
-
-/* Pengurutan array double menaik (Shell sort, O(N^1.3), bertipe void) */
+// urutkan array double menaik (shell sort)
 static void sort_doubles_asc(double *arr, uint32_t n) {
     uint32_t gap;
     uint32_t i;
@@ -34,7 +30,7 @@ static void sort_doubles_asc(double *arr, uint32_t n) {
     }
 }
 
-/* Ambil nilai persentil p (0.0 .. 100.0) dengan interpolasi linear */
+// ambil persentil p (0..100) dengan interpolasi linear
 static void percentile_sorted(const double *sorted,
                               uint32_t n,
                               double pct,
@@ -76,7 +72,7 @@ static void percentile_sorted(const double *sorted,
     *out_val = sorted[idx_lo] + frac * (sorted[idx_hi] - sorted[idx_lo]);
 }
 
-/* Hitung sebaran spasial untuk array koordinat e6 yang sudah tersaring (fix > 0) */
+// hitung sebaran spasial (std dev, RMS, CEP50, CEP95, max)
 static void compute_spread_from_arrays(const int32_t *lat_e6,
                                        const int32_t *lon_e6,
                                        uint32_t n,
@@ -166,11 +162,10 @@ static void state_to_label(uint8_t state, const char **label_out) {
     }
 }
 
-/* ---- API Publik --------------------------------------------------- */
-
 void stats_compute(const LogDataset *ds, LogStatsSummary *out) {
     uint32_t i;
     uint32_t valid_n = 0u;
+    uint32_t filt_n = 0u;
     int32_t *raw_lat = NULL;
     int32_t *raw_lon = NULL;
     int32_t *filt_lat = NULL;
@@ -231,9 +226,14 @@ void stats_compute(const LogDataset *ds, LogStatsSummary *out) {
         if (r->fix > 0u) {
             raw_lat[valid_n]  = r->lat_raw_e6;
             raw_lon[valid_n]  = r->lon_raw_e6;
-            filt_lat[valid_n] = r->lat_filt_e6;
-            filt_lon[valid_n] = r->lon_filt_e6;
             valid_n++;
+
+            // lewati sampel warm-up yg ditolak quality gate (lat_filt & lon_filt masih 0)
+            if (r->lat_filt_e6 != 0 || r->lon_filt_e6 != 0) {
+                filt_lat[filt_n] = r->lat_filt_e6;
+                filt_lon[filt_n] = r->lon_filt_e6;
+                filt_n++;
+            }
 
             sum_sats += (uint64_t)r->sats;
             sum_hdop += (uint64_t)r->hdop_x10;
@@ -263,7 +263,7 @@ void stats_compute(const LogDataset *ds, LogStatsSummary *out) {
     }
 
     compute_spread_from_arrays(raw_lat, raw_lon, valid_n, &out->raw_spread);
-    compute_spread_from_arrays(filt_lat, filt_lon, valid_n, &out->filt_spread);
+    compute_spread_from_arrays(filt_lat, filt_lon, filt_n, &out->filt_spread);
 
     free(raw_lat);
     free(raw_lon);

@@ -1,10 +1,4 @@
-/*
- * logger.h - Manajemen ring buffer log dan pengiriman record CSV via HAL.
- *
- * Aturan tugas:
- *  - Semua fungsi bertipe void (hasil dikembalikan lewat pointer).
- *  - Tanpa malloc, tanpa float, memakai buffer statis kecil sesuai config.h.
- */
+// ring buffer log dan pengiriman baris CSV lewat HAL
 #ifndef LOGGER_H
 #define LOGGER_H
 

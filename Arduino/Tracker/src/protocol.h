@@ -1,10 +1,4 @@
-/*
- * protocol.h - Serialisasi dan parsing record CSV log serta pesan protokol.
- *
- * Aturan tugas:
- *  - Semua fungsi bertipe void (hasil dikembalikan lewat pointer).
- *  - Tanpa malloc, tanpa float, portabel antara Arduino AVR dan PC.
- */
+// format dan parsing baris CSV log (tanpa float/snprintf)
 #ifndef PROTOCOL_H
 #define PROTOCOL_H
 

@@ -1,6 +1,4 @@
-/*
- * log_reader.c - Implementasi pembaca log CSV toleran error di sisi PC.
- */
+// pembaca file log CSV di PC (lewati baris rusak)
 #include "log_reader.h"
 #include "protocol.h"
 
@@ -10,8 +8,6 @@
 
 #define READER_LINE_BUF_LEN 512u
 #define READER_INIT_CAP     256u
-
-/* ---- Helper Internal (semua bertipe void sesuai aturan tugas) ----- */
 
 static void dataset_append_record(LogDataset *ds,
                                   const LogRecord *rec,
@@ -90,8 +86,6 @@ static void drain_rest_of_line(FILE *fp) {
         ch = fgetc(fp);
     } while (ch != EOF && ch != '\n');
 }
-
-/* ---- API Publik --------------------------------------------------- */
 
 void log_dataset_init(LogDataset *ds) {
     if (ds == NULL) {

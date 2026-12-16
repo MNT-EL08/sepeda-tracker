@@ -1,10 +1,6 @@
-/*
- * protocol.c - Implementasi serialisasi dan parsing CSV tanpa float/snprintf.
- */
+// serialisasi & parsing CSV tanpa float/snprintf
 #include "protocol.h"
 #include <string.h>
-
-/* ---- Helper internal (semua bertipe void sesuai aturan tugas) ----- */
 
 static void buf_put_char(char *buf,
                          uint16_t cap,
@@ -189,8 +185,6 @@ static void expect_comma(const char **cursor, uint8_t *ok) {
         *ok = 0u;
     }
 }
-
-/* ---- API Publik --------------------------------------------------- */
 
 void proto_format_header(char *buf, uint16_t cap, uint16_t *out_len) {
     uint16_t idx = 0u;

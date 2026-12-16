@@ -1,9 +1,4 @@
-/*
- * hal_arduino.cpp - Implementasi Hardware Abstraction Layer untuk Arduino (AVR).
- *
- * Pembungkus tipis antara kontrak C murni (hal.h) dan pustaka Arduino.
- * Semua fungsi mengikuti aturan bertipe void dengan output melalui pointer.
- */
+// implementasi HAL untuk Arduino Uno (Serial, SoftwareSerial, pin LED)
 #if defined(ARDUINO)
 
 #include <Arduino.h>

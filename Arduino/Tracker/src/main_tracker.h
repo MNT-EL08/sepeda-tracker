@@ -1,10 +1,4 @@
-/*
- * main_tracker.h - Orkestrator utama sistem Position Tracker (A -> B -> C -> D).
- *
- * Aturan tugas:
- *  - Semua fungsi bertipe void (state disimpan di struct TrackerAppState).
- *  - Tanpa malloc, tanpa float, identik untuk Arduino dan simulasi PC.
- */
+// loop utama sistem tracker (A -> B -> C -> D)
 #ifndef MAIN_TRACKER_H
 #define MAIN_TRACKER_H
 
@@ -20,14 +14,12 @@
 extern "C" {
 #endif
 
-/* Setel ke 0 untuk mode stub mandiri (sebelum PR A, B, C di-merge).
- * Setel ke 1 setelah header modul A, B, dan C tersedia di src/. */
+// 0 = stub, 1 = modul real A, B, C aktif
 #ifndef TRACKER_USE_REAL_MODULES
 #define TRACKER_USE_REAL_MODULES 1
 #endif
 
-/* Seluruh state aplikasi dialokasikan secara statis agar pemakaian SRAM
- * terukur sejak waktu kompilasi. */
+// state aplikasi statis biar pemakaian SRAM terukur
 typedef struct {
     GpsFix          current_fix;
     FilterState     filter_st;

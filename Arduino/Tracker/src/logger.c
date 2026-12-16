@@ -1,6 +1,4 @@
-/*
- * logger.c - Implementasi ring buffer logger dan streaming serial via HAL.
- */
+// ring buffer logger dan streaming serial via HAL
 #include "logger.h"
 #include "protocol.h"
 #include "hal.h"

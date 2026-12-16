@@ -41,14 +41,14 @@ Prototipe tracker berbasis **Arduino + modul GPS** untuk memantau pergerakan sep
 
 ## Anggota Tim & Pembagian Tugas
 
-> Isi nama dan NIM sesuai anggota kelompok.
+Kelompok 2 — Kelas K-01:
 
 | Anggota | NIM | Subsistem | Modul utama |
 |---|---|---|---|
-| A: _(nama)_ | _(NIM)_ | Akuisisi & validasi GPS | `gps_uart`, `nmea_parser`, `gps_validate` |
-| B: _(nama)_ | _(NIM)_ | Filter & penolakan lompatan | `filter`, `outlier_gate`, `geo_math` |
-| C: _(nama)_ | _(NIM)_ | Geofence, alert & emergency | `geofence`, `geo_polygon_data`, `alert`, `emergency_if` |
-| D: _(nama)_ | _(NIM)_ | Logging, protokol, HAL & program PC | `logger`, `protocol`, `memory_monitor`, `main_tracker`, `hal_arduino`, `pc/*` |
+| A: Arthur Cornelius Bangun | 13224055 | Akuisisi & validasi GPS | `gps_uart`, `nmea_parser`, `gps_validate` |
+| B: Hamzah Abdul Rahim | 13224066 | Filter & penolakan lompatan | `filter`, `outlier_gate`, `geo_math` |
+| C: Rafif Hilman Muhammad | 13224073 | Geofence, alert & emergency | `geofence`, `geo_polygon_data`, `alert`, `emergency_if` |
+| D: Salman Santika Abdullah | 13224084 | Logging, protokol, HAL & program PC | `logger`, `protocol`, `memory_monitor`, `main_tracker`, `hal_arduino`, `pc/*` |
 
 Rincian bukti kontribusi ada di [`CONTRIBUTIONS.md`](CONTRIBUTIONS.md).
 
@@ -115,7 +115,8 @@ sepeda-tracker/
 │   ├── log_reader.c/.h              # pembaca CSV toleran baris rusak & parser #MEM
 │   ├── stats.c/.h                   # kalkulasi CEP50, CEP95, std dev, & latensi
 │   ├── plot_export.c/.h             # generator plot spasial SVG mandiri & gnuplot
-│   └── analyze_log.c                # program CLI gabungan (reader + stats + plot)
+│   ├── analyze_log.c                # program CLI gabungan (reader + stats + plot)
+│   └── live_viewer.html             # viewer Web Serial (live USB) & CSV replay di peta ITB Ganesha
 ├── tools/
 │   └── dashboard.html               # viewer & replay interaktif offline di browser
 ├── data/
@@ -266,11 +267,11 @@ Titik sudut batas Kampus Ganesha didefinisikan secara berurutan (keliling poligo
 
 | No | Skenario Pengujian | File Data Uji | Tujuan Evaluasi |
 |---|---|---|---|
-| 1 | Uji stasioner | `data/input/stationary.nmea` | Membandingkan CEP50, CEP95, dan standar deviasi posisi mentah vs terfilter |
-| 2 | Uji dekat & melintasi batas | `data/input/cross.nmea` | Mengukur *false warning*, konfirmasi keluar poligon, dan latensi *emergency* |
-| 3 | Uji lompatan & hilang sinyal | `data/input/jump.nmea`, `nofix.nmea` | Memverifikasi penolakan *outlier* kecepatan dan transisi status `TS_NO_FIX` |
-| 4 | Uji data rusak & integritas log | `data/input/corrupt.nmea` | Memastikan parser NMEA dan `log_reader` tidak *crash* saat menerima baris terpotong/rusak |
-| 5 | Evaluasi memori & visualisasi | `data/output/*.csv`, `*.svg` | Memantau penggunaan Flash/SRAM mikrokontroler serta akurasi plot lintasan spasial |
+| 1 | Uji stasioner (simulasi & lapangan) | `data/input/stationary.nmea`, `data/output/real_stationary.csv` | Membandingkan CEP50, CEP95, RMS, dan peredaman *jitter* posisi mentah vs terfilter |
+| 2 | Uji dekat & melintasi batas (simulasi & lapangan) | `data/input/cross.nmea`, `data/output/real_near_boundary.csv`, `data/output/real_cross.csv` | Mengukur *false warning* (0 kali pada 1–4 m) dan latensi deteksi (8 s Warning, 18 s Emergency pada 3 siklus) |
+| 3 | Uji lompatan & hilang sinyal | `data/input/jump.nmea`, `data/input/nofix.nmea` | Memverifikasi penolakan *outlier* kecepatan dan transisi status `hold` → `TS_NO_FIX` |
+| 4 | Uji data rusak & integritas log | `data/input/corrupt.nmea`, `data/output/test_corrupt_log.csv` | Memastikan parser NMEA dan `log_reader` tidak *crash* saat menerima baris terpotong/rusak |
+| 5 | Evaluasi memori & visualisasi | `data/output/*.csv`, `data/output/*.svg` | Memantau Flash (81%), SRAM statis (46%), free SRAM runtime (`832 B`), dan plot spasial |
 
 ---
 
@@ -300,7 +301,10 @@ Titik sudut batas Kampus Ganesha didefinisikan secara berurutan (keliling poligo
 
 ## Keterbatasan
 
-_(Diisi setelah pengujian lapangan selesai. Contoh: penurunan akurasi sinyal GPS di sekitar gedung bertingkat/kanopi pohon lebat, keterlambatan deteksi keluar batas akibat jendela konfirmasi 5 sampel, serta perekaman log lapangan yang masih bergantung pada koneksi kabel Serial USB ke laptop.)_
+- Akurasi dan waktu *cold start* GPS menurun di bawah atap/gedung tinggi, kanopi pohon lebat, atau saat cuaca hujan deras.
+- Tanpa sensor inersia (IMU/odometer), sistem hanya menahan (*hold*) posisi terakhir maksimal `10 s` saat *no-fix* singkat dan tidak dapat melakukan *dead reckoning*.
+- Kombinasi filter Median-5 + EMA ($\alpha = 0{,}30$) serta konfirmasi keluar `N_OUTSIDE_CONFIRM = 5` menghasilkan latensi deteksi keluar batas sekitar `8 s` (dan `18 s` untuk *emergency*).
+- Perekaman log lapangan dialirkan melalui Serial USB (`115200 bps`) ke laptop demi menjaga sisa SRAM Arduino Uno tetap aman (`832 B` bebas), belum menggunakan penyimpanan microSD mandiri.
 
 ---
 

@@ -1,10 +1,4 @@
-/*
- * memory_monitor.h - Pemantauan sisa SRAM runtime dan peringatan memori rendah.
- *
- * Aturan tugas:
- *  - Semua fungsi bertipe void (hasil dikembalikan lewat pointer).
- *  - Tanpa malloc, tanpa float, portabel antara Arduino AVR dan PC.
- */
+// pantau sisa SRAM runtime dan kirim peringatan kalau low-RAM
 #ifndef MEMORY_MONITOR_H
 #define MEMORY_MONITOR_H
 

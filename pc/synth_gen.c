@@ -55,7 +55,7 @@ typedef struct {
     uint8_t  corrupt_mode; /* 0=normal, 1=bad_cs, 2=trunc, 3=empty_field, 4=garbage, 5=overflow */
 } SimSample;
 
-/* ---- Helper PRNG deterministik & aritmetika integer (semua void) -- */
+// helper PRNG dan aritmetika integer
 
 static void prng_next_u32(uint32_t *state, uint32_t *out) {
     *state = (*state * 1664525UL) + 1013904223UL;
@@ -137,7 +137,7 @@ static void format_utc_hhmmss(uint32_t t_sec, char *buf, uint16_t cap) {
              (unsigned long)hh, (unsigned long)mm, (unsigned long)ss);
 }
 
-/* ---- Pembangkit Satu Sampel Simulasi ----------------------------- */
+// bangkitkan satu sampel simulasi
 
 static void generate_sample(ScenarioType scen,
                             uint32_t idx,
@@ -238,7 +238,7 @@ static void generate_sample(ScenarioType scen,
     s->filt_lon_e6 = s->true_lon_e6 + (noise_lon / 4);
 }
 
-/* ---- Penulis Output NMEA & CSV ------------------------------------ */
+// tulis output format NMEA & CSV
 
 static void write_nmea_epoch(FILE *fp, const SimSample *s) {
     char utc[16];
@@ -362,7 +362,7 @@ static void write_csv_epoch(FILE *fp, const SimSample *s, uint8_t *outside_cnt, 
             (unsigned)warning, (unsigned)(*emerg_latch));
 }
 
-/* ---- Parsing Argumen CLI ------------------------------------------ */
+// parsing argumen CLI
 
 static void parse_args(int argc, char **argv, GenConfig *cfg) {
     int i;

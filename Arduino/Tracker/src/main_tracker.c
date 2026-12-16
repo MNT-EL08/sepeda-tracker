@@ -1,12 +1,9 @@
-/*
- * main_tracker.c - Implementasi loop utama A -> B -> C -> D.
- */
+// loop utama sistem tracker A -> B -> C -> D
 #include "main_tracker.h"
 #include "hal.h"
 #include <string.h>
 
 #if TRACKER_USE_REAL_MODULES
-  /* Sertakan header modul A, B, dan C setelah PR masing-masing di-merge */
   #include "gps_uart.h"
   #include "nmea_parser.h"
   #include "gps_validate.h"
@@ -15,9 +12,7 @@
   #include "alert.h"
   #include "emergency_if.h"
 #else
-/* ================================================================== */
-/* Stub sementara untuk pengujian mandiri D sebelum A, B, C selesai   */
-/* ================================================================== */
+// stub untuk uji mandiri tanpa modul A, B, C
 
 static void stub_acq_poll(void) {
     uint8_t byte = 0u;
@@ -136,8 +131,6 @@ static void stub_geofence_check(const FilteredPos *pos,
 }
 #endif /* TRACKER_USE_REAL_MODULES */
 
-/* ---- Helper Internal ---------------------------------------------- */
-
 static void build_log_record(const GpsFix *fix,
                              const FilteredPos *filt,
                              const GeoResult *geo,
@@ -171,8 +164,6 @@ static void build_log_record(const GpsFix *fix,
         rec->emergency   = geo->emergency;
     }
 }
-
-/* ---- API Publik --------------------------------------------------- */
 
 void tracker_init(TrackerAppState *app) {
     if (app == NULL) {

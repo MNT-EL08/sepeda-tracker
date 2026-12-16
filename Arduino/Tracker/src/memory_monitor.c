@@ -1,6 +1,4 @@
-/*
- * memory_monitor.c - Implementasi pemantau sisa SRAM runtime via HAL.
- */
+// pemantau sisa SRAM runtime via HAL
 #include "memory_monitor.h"
 #include "hal.h"
 #include "logger.h"

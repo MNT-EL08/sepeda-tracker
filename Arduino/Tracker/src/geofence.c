@@ -1,19 +1,19 @@
 #include "geofence.h"
 #include <stddef.h>
 
-// Konversi selisih koordinat skala 1e6 ke milimeter relatif terhadap titik referensi
-static int64_t e6_to_mm_x(int32_t lon_e6) {
+// konversi selisih koordinat (skala 1e6) ke mm relatif titik referensi
+static void e6_to_mm_x(int32_t lon_e6, int64_t *out_mm) {
     int64_t dlon_e6 = (int64_t)lon_e6 - (int64_t)GEO_REF_LON_E6;
-    return dlon_e6 * (int64_t)GEO_MM_PER_E6_LON;
+    *out_mm = dlon_e6 * (int64_t)GEO_MM_PER_E6_LON;
 }
 
-static int64_t e6_to_mm_y(int32_t lat_e6) {
+static void e6_to_mm_y(int32_t lat_e6, int64_t *out_mm) {
     int64_t dlat_e6 = (int64_t)lat_e6 - (int64_t)GEO_REF_LAT_E6;
-    return dlat_e6 * (int64_t)GEO_MM_PER_E6_LAT;
+    *out_mm = dlat_e6 * (int64_t)GEO_MM_PER_E6_LAT;
 }
 
-//Akar kuadrat integer (floor) untuk bilangan non-negatif
-static uint64_t isqrt_u64(uint64_t val) {
+// akar kuadrat integer (floor)
+static void isqrt_u64(uint64_t val, uint64_t *out_res) {
     uint64_t res = 0ULL;
     uint64_t bit = 1ULL << 62;
 
@@ -29,22 +29,22 @@ static uint64_t isqrt_u64(uint64_t val) {
         }
         bit >>= 2;
     }
-    return res;
+    *out_res = res;
 }
 
-// Jenuhkan jarak meter ke rentang int16_t (+-32767) 
-static int16_t clamp_dist_m(int64_t dist_m) {
+// batasi jarak meter ke rentang int16_t (+-32767)
+static void clamp_dist_m(int64_t dist_m, int16_t *out_m) {
     if (dist_m > 32767LL) {
-        return 32767;
+        *out_m = 32767;
+    } else if (dist_m < -32767LL) {
+        *out_m = -32767;
+    } else {
+        *out_m = (int16_t)dist_m;
     }
-    if (dist_m < -32767LL) {
-        return -32767;
-    }
-    return (int16_t)dist_m;
 }
 
-//Cek titik di dalam poligon menggunakan ray casting (koordinat skala 1e6)
-static uint8_t point_in_polygon_e6(int32_t lat_e6, int32_t lon_e6) {
+// cek apakah titik di dalam poligon pakai ray casting (integer)
+static void point_in_polygon_e6(int32_t lat_e6, int32_t lon_e6, uint8_t *out_inside) {
     uint8_t inside = 0U;
     uint8_t n = (uint8_t)GEO_GANESHA_POINT_COUNT;
     uint8_t i;
@@ -56,11 +56,9 @@ static uint8_t point_in_polygon_e6(int32_t lat_e6, int32_t lon_e6) {
         geo_poly_get_point(i, &pi);
         geo_poly_get_point(j, &pj);
 
-        uint8_t cond_y = ((pi.lat_e6 > lat_e6) != (pj.lat_e6 > lat_e6)) ? 1U : 0U;
-        if (cond_y != 0U) {
+        if ((pi.lat_e6 > lat_e6) != (pj.lat_e6 > lat_e6)) {
             int64_t dy = (int64_t)pj.lat_e6 - (int64_t)pi.lat_e6;
             if (dy != 0LL) {
-                // Bandingkan lon_e6 dengan perpotongan x tanpa pembagian float
                 int64_t num = ((int64_t)pj.lon_e6 - (int64_t)pi.lon_e6) *
                               ((int64_t)lat_e6 - (int64_t)pi.lat_e6);
                 int64_t lhs = ((int64_t)lon_e6 - (int64_t)pi.lon_e6) * dy;
@@ -78,19 +76,22 @@ static uint8_t point_in_polygon_e6(int32_t lat_e6, int32_t lon_e6) {
         }
         j = i;
     }
-    return inside;
+    *out_inside = inside;
 }
 
-// Jarak minimum titik ke seluruh sisi poligon dalam meter (bilangan bulat positif)
-static uint64_t min_edge_distance_m(int32_t lat_e6, int32_t lon_e6) {
-    int64_t px = e6_to_mm_x(lon_e6);
-    int64_t py = e6_to_mm_y(lat_e6);
+// jarak minimum titik ke semua sisi poligon (meter)
+static void min_edge_distance_m(int32_t lat_e6, int32_t lon_e6, uint64_t *out_m) {
+    int64_t px = 0LL;
+    int64_t py = 0LL;
     uint64_t min_dist_mm = UINT64_MAX;
     uint8_t n = (uint8_t)GEO_GANESHA_POINT_COUNT;
     uint8_t i;
     uint8_t j = (uint8_t)(n - 1U);
 
-    // Batasi ke +-40 km (dist_edge_m dijenuhkan di +-32767 m) agar aman dari overflow int64
+    e6_to_mm_x(lon_e6, &px);
+    e6_to_mm_y(lat_e6, &py);
+
+    // clamp ke +-40 km biar perkalian int64 tidak overflow
     if (px > 40000000LL)  { px = 40000000LL; }
     if (px < -40000000LL) { px = -40000000LL; }
     if (py > 40000000LL)  { py = 40000000LL; }
@@ -99,36 +100,40 @@ static uint64_t min_edge_distance_m(int32_t lat_e6, int32_t lon_e6) {
     for (i = 0U; i < n; ++i) {
         GeoPolyPoint pi;
         GeoPolyPoint pj;
+        int64_t ax = 0LL, ay = 0LL, bx = 0LL, by = 0LL;
+        int64_t vx, vy, wx, wy, len2, dot;
+        uint64_t dist_mm = 0ULL;
+
         geo_poly_get_point(j, &pj);
         geo_poly_get_point(i, &pi);
 
-        int64_t ax = e6_to_mm_x(pj.lon_e6);
-        int64_t ay = e6_to_mm_y(pj.lat_e6);
-        int64_t bx = e6_to_mm_x(pi.lon_e6);
-        int64_t by = e6_to_mm_y(pi.lat_e6);
+        e6_to_mm_x(pj.lon_e6, &ax);
+        e6_to_mm_y(pj.lat_e6, &ay);
+        e6_to_mm_x(pi.lon_e6, &bx);
+        e6_to_mm_y(pi.lat_e6, &by);
 
-        int64_t vx = bx - ax;
-        int64_t vy = by - ay;
-        int64_t wx = px - ax;
-        int64_t wy = py - ay;
+        vx = bx - ax;
+        vy = by - ay;
+        wx = px - ax;
+        wy = py - ay;
 
-        int64_t len2 = vx * vx + vy * vy;
-        int64_t dot  = wx * vx + wy * vy;
-        uint64_t dist_mm;
+        len2 = vx * vx + vy * vy;
+        dot  = wx * vx + wy * vy;
 
         if (len2 <= 0LL || dot <= 0LL) {
             int64_t dx = px - ax;
             int64_t dy = py - ay;
-            dist_mm = isqrt_u64((uint64_t)(dx * dx) + (uint64_t)(dy * dy));
+            isqrt_u64((uint64_t)(dx * dx) + (uint64_t)(dy * dy), &dist_mm);
         } else if (dot >= len2) {
             int64_t dx = px - bx;
             int64_t dy = py - by;
-            dist_mm = isqrt_u64((uint64_t)(dx * dx) + (uint64_t)(dy * dy));
+            isqrt_u64((uint64_t)(dx * dx) + (uint64_t)(dy * dy), &dist_mm);
         } else {
-            // Jarak tegak lurus = |W x V| / |V| (tanpa __int128, aman di AVR)
+            // jarak tegak lurus = |W x V| / |V|
             int64_t cross = wx * vy - wy * vx;
             uint64_t abs_cross = (cross < 0LL) ? (uint64_t)(-cross) : (uint64_t)cross;
-            uint64_t seg_len = isqrt_u64((uint64_t)len2);
+            uint64_t seg_len = 0ULL;
+            isqrt_u64((uint64_t)len2, &seg_len);
             dist_mm = (seg_len > 0ULL) ? (abs_cross / seg_len) : 0ULL;
         }
 
@@ -139,7 +144,7 @@ static uint64_t min_edge_distance_m(int32_t lat_e6, int32_t lon_e6) {
         j = i;
     }
 
-    return (min_dist_mm + 500ULL) / 1000ULL;
+    *out_m = (min_dist_mm + 500ULL) / 1000ULL;
 }
 
 static void write_output(const GeoState *state,
@@ -176,11 +181,17 @@ void geofence_update(GeoState *state,
                      const FilteredPos *pos,
                      uint16_t dt_s,
                      GeoResult *out) {
+    uint8_t inside = 0U;
+    uint64_t edge_m_u64 = 0ULL;
+    int64_t signed_dist_m;
+    int16_t dist_edge_m = 0;
+    uint8_t near_boundary = 0U;
+
     if (state == NULL || pos == NULL || out == NULL) {
         return;
     }
 
-    //Kondisi tidak ada fix / posisi belum valid: tidak memicu emergency 
+    // tidak ada fix: reset status keluar, jangan picu emergency
     if ((pos->valid == 0U) || (pos->no_fix != 0U)) {
         state->state = TS_NO_FIX;
         state->outside_count = 0U;
@@ -192,12 +203,11 @@ void geofence_update(GeoState *state,
         return;
     }
 
-    uint8_t inside = point_in_polygon_e6(pos->lat_e6, pos->lon_e6);
-    uint64_t edge_m_u64 = min_edge_distance_m(pos->lat_e6, pos->lon_e6);
-    int64_t signed_dist_m = (inside != 0U) ? (int64_t)edge_m_u64 : -(int64_t)edge_m_u64;
-    int16_t dist_edge_m = clamp_dist_m(signed_dist_m);
+    point_in_polygon_e6(pos->lat_e6, pos->lon_e6, &inside);
+    min_edge_distance_m(pos->lat_e6, pos->lon_e6, &edge_m_u64);
+    signed_dist_m = (inside != 0U) ? (int64_t)edge_m_u64 : -(int64_t)edge_m_u64;
+    clamp_dist_m(signed_dist_m, &dist_edge_m);
 
-    uint8_t near_boundary = 0U;
     if ((inside != 0U) && (edge_m_u64 <= (uint64_t)GEO_MARGIN_M)) {
         near_boundary = 1U;
     }
@@ -215,7 +225,6 @@ void geofence_update(GeoState *state,
                 state->inside_count = 0U;
                 state->state = (near_boundary != 0U) ? TS_NEAR_BOUNDARY : TS_TRACKING_INSIDE;
             } else {
-                // Tetap di OUTSIDE_CONFIRMED sampai konfirmasi masuk terpenuhi 
                 state->state = TS_OUTSIDE_CONFIRMED;
             }
         } else {
@@ -224,7 +233,6 @@ void geofence_update(GeoState *state,
             state->state = (near_boundary != 0U) ? TS_NEAR_BOUNDARY : TS_TRACKING_INSIDE;
         }
     } else {
-        // Posisi berada di luar poligon
         state->inside_count = 0U;
 
         if (state->state == TS_OUTSIDE_CONFIRMED) {

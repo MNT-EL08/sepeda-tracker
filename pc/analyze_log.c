@@ -1,14 +1,4 @@
-/*
- * analyze_log.c - Program CLI utama analisis log CSV dan ekspor plot spatial.
- *
- * Menggabungkan pipeline:
- *   log_reader (parsing toleran baris rusak) -> stats (CEP50/CEP95 & state)
- *   -> plot_export (grafik SVG mandiri / skrip gnuplot).
- *
- * Contoh pemakaian:
- *   ./analyze_log --in ../data/output/run1.csv --svg ../data/output/run1.svg
- *   ./analyze_log ../data/output/run1.csv --poly ../data/polygon/ganesha.csv --svg plot.svg
- */
+// program CLI analisis log CSV dan ekspor plot SVG / gnuplot
 #include <stdio.h>
 #include <stdlib.h>
 #include <stdint.h>
@@ -26,8 +16,6 @@ typedef struct {
     uint8_t     show_help;
     uint8_t     parse_error;
 } AnalyzeConfig;
-
-/* ---- Helper CLI (semua bertipe void sesuai aturan tugas) ----------- */
 
 static void parse_analyze_args(int argc, char **argv, AnalyzeConfig *cfg) {
     int i;

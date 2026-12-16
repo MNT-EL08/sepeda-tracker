@@ -28,7 +28,7 @@ static void check(int ok, const char *msg) {
     }
 }
 
-/* ---- Mock HAL untuk menguji logger.c & memory_monitor.c di PC ---- */
+// mock HAL utk uji logger.c & memory_monitor.c di PC
 static char     mock_log_buf[2048];
 static uint16_t mock_log_len = 0u;
 static uint16_t mock_free_ram = 1400u;
@@ -69,7 +69,7 @@ void hal_free_ram(uint16_t *bytes) {
     }
 }
 
-/* ---- Pengujian protocol.c ---- */
+// uji protocol.c
 static void test_protocol(void) {
     char buf[LOG_LINE_MAX];
     char small_buf[16];
@@ -140,7 +140,7 @@ static void test_protocol(void) {
     check(st == PROTO_PARSE_ERR_VALUE, "state di luar rentang -> PROTO_PARSE_ERR_VALUE");
 }
 
-/* ---- Pengujian logger.c ---- */
+// uji logger.c
 static void test_logger(void) {
     LoggerState st;
     LogRecord rec;
@@ -192,7 +192,7 @@ static void test_logger(void) {
           "logger_log_now menulis langsung");
 }
 
-/* ---- Pengujian memory_monitor.c ---- */
+// uji memory_monitor.c
 static void test_memory_monitor(void) {
     MemStats st;
     uint8_t is_low = 0u;
@@ -229,7 +229,7 @@ static void test_memory_monitor(void) {
           "mem_mon_report_summary cetak MEM_MIN dan MEM_LAST");
 }
 
-/* ---- Pengujian log_reader.c & stats.c ---- */
+// uji log_reader.c & stats.c
 static void test_reader_and_stats(void) {
     const char *tmp_path = "tmp_test_d.csv";
     FILE *fp = fopen(tmp_path, "wb");
