@@ -45,9 +45,8 @@ Kelompok 2 — Kelas K-01:
 
 ## Aturan Kode
 
-- Logika inti ditulis dalam **bahasa C** standar (`C99`), terstruktur secara modular dalam pasangan file `.c` dan `.h`.
-- File `Tracker.ino` hanya berfungsi sebagai *wrapper* tipis untuk memanggil `tracker_init()` dan `tracker_step()`.
-- **Seluruh fungsi bertipe `void`**; nilai keluaran dan status dikembalikan melalui parameter pointer.
-- Dilarang menggunakan `malloc`/`free`, objek `String`, maupun operasi `float` berat di sisi firmware Arduino untuk mencegah fragmentasi heap dan menghemat SRAM.
-- Setiap konstanta dan ambang batas pada `config.h` wajib disertai komentar justifikasi teknis.
+- Seluruh logika inti wajib ditulis dalam bahasa C secara modular menggunakan beberapa file .c dan .h
+- File .ino hanya digunakan sebagai wrapper jika diperlukan oleh Arduino IDE. 
+- **Seluruh fungsi bertipe `void`**.
+
 
